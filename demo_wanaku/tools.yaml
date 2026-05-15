@@ -1,0 +1,33 @@
+tools:
+  - name: greetUser
+    description: Greet a user by name
+    input_schema:
+      type: object
+      properties:
+        name:
+          type: string
+    http:
+      method: GET
+      url: http://host.docker.internal:8080/api/tools/greet
+
+  - name: createTask
+    description: Create a task with title and priority
+    input_schema:
+      type: object
+      properties:
+        taskTitle:
+          type: string
+        priority:
+          type: string
+    http:
+      method: POST
+      url: http://host.docker.internal:8080/api/tools/create-task
+
+  - name: systemInfo
+    description: Get system runtime info
+    input_schema:
+      type: object
+      properties: {}
+    http:
+      method: GET
+      url: http://host.docker.internal:8080/api/tools/system-info

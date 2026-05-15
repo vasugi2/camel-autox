@@ -1,0 +1,17 @@
+{
+  "realm": "wanaku",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "wanaku-service",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "ETtbFRjRlXmkRnn9bfJ94WYErfYUsPbP",
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect"
+    }
+  ]
+}
