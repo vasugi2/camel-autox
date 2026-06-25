@@ -1,6 +1,3 @@
-
-//for wanaku working code
-
 package com.autox.mcp.salesforce;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -294,9 +291,33 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 .produces("application/json")
                 .to("direct:handleSalesforceJson");
 
+        rest("/salesforce")
+                .post("/test")
+                .consumes("application/json")
+                .produces("application/json")
+                .to("direct:testSalesforceConnection");
+
         from("direct:buildBodyFromHeaders")
                 .routeId("salesforce-body-builder")
                 .process(this::buildBodyFromHeaders);
+
+        from("direct:testSalesforceConnection")
+                .routeId("salesforce-connection-test")
+                .process(this::sanitizeJsonBody)
+                .unmarshal().json(org.apache.camel.model.dataformat.JsonLibrary.Jackson)
+                .process(this::prepareSalesforceConnectionTest)
+                .doTry()
+                .toD("${header.salesforceComponentName}://query"
+                        + "?sObjectQuery=${header.encodedSoqlQuery}"
+                        + "&rawPayload=true")
+                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                .process(exchange -> exchange.getMessage().setBody(objectMapper.writeValueAsString(Map.of(
+                        "status", "success",
+                        "message", "Salesforce connection is valid"
+                ))))
+                .doCatch(Exception.class)
+                .process(this::handleSalesforceConnectionTestFailure)
+                .end();
 
         from("direct:handleSalesforceJson")
                 .routeId("salesforce-universal-route")
@@ -356,6 +377,72 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 .setBody(simple("{\"status\":\"error\",\"message\":"
                         + "\"Unknown operation: ${header.sfOperation}\"}"))
                 .end();
+    }
+
+
+    // ════════════════════════════════════════════════════════════════════════
+    //  Salesforce Connection Test
+    // ════════════════════════════════════════════════════════════════════════
+    @SuppressWarnings("unchecked")
+    private void prepareSalesforceConnectionTest(Exchange exchange) throws Exception {
+
+        Map<String, Object> body = exchange.getIn().getBody(Map.class);
+        if (body == null || body.isEmpty()) {
+            throw new IllegalArgumentException("Request body cannot be empty");
+        }
+
+        String clientId     = pullString(body, "clientId");
+        String clientSecret = pullString(body, "clientSecret");
+        String username     = pullString(body, "username");
+        String password     = pullString(body, "password");
+        String loginUrl     = pullString(body, "loginUrl");
+
+        requireNonBlank(clientId,     "clientId");
+        requireNonBlank(clientSecret, "clientSecret");
+        requireNonBlank(username,     "username");
+        requireNonBlank(password,     "password");
+
+        if (loginUrl == null || loginUrl.isEmpty()) {
+            loginUrl = "https://login.salesforce.com";
+        }
+
+        String componentName = buildSalesforceComponentKey("sf-test", clientId, username, loginUrl);
+
+        getOrCreateSalesforceComponent(
+                componentName,
+                clientId,
+                clientSecret,
+                username,
+                password,
+                loginUrl,
+                exchange.getContext()
+        );
+
+        String soql = "SELECT Id FROM User LIMIT 1";
+        String encoded = java.net.URLEncoder.encode(
+                soql,
+                java.nio.charset.StandardCharsets.UTF_8
+        );
+
+        exchange.getIn().setHeader("salesforceComponentName", componentName);
+        exchange.getIn().setHeader("encodedSoqlQuery", encoded);
+        exchange.getIn().setBody("");
+
+        LOG.info("Testing Salesforce connection for username={} loginUrl={}", username, loginUrl);
+    }
+
+    private void handleSalesforceConnectionTestFailure(Exchange exchange) throws Exception {
+        Exception exception = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+        String message = exception == null ? "Unknown Salesforce authentication error" : exception.getMessage();
+
+        exchange.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 401);
+        exchange.getMessage().setBody(objectMapper.writeValueAsString(Map.of(
+                "status", "error",
+                "message", "Salesforce connection is invalid",
+                "details", message == null ? "Unknown error" : message
+        )));
+
+        LOG.warn("Salesforce connection test failed: {}", message);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -493,7 +580,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             LOG.warn("SObject '{}' not in registry — field filtering uses generic fallback", objectType);
         }
 
-        String componentKey = "sf-" + Math.abs((clientId + "|" + username).hashCode());
+        String componentKey = buildSalesforceComponentKey("sf", clientId, username, loginUrl);
         getOrCreateSalesforceComponent(componentKey, clientId, clientSecret,
                 username, password, loginUrl, exchange.getContext());
 
@@ -709,6 +796,19 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     // ════════════════════════════════════════════════════════════════════════
     //  Helpers
     // ════════════════════════════════════════════════════════════════════════
+    private String buildSalesforceComponentKey(String prefix,
+                                               String clientId,
+                                               String username,
+                                               String loginUrl) {
+        String rawKey = String.join("|",
+                clientId == null ? "" : clientId.trim(),
+                username == null ? "" : username.trim(),
+                loginUrl == null ? "" : loginUrl.trim()
+        );
+
+        return prefix + "-" + Integer.toUnsignedString(rawKey.hashCode());
+    }
+
     private String pullString(Map<String, Object> map, String key) {
         Object val = map.remove(key);
         if (val == null) return null;
@@ -769,393 +869,3 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         }
     }
 }
-
-
-
-
-
-
-
-
-//
-//package com.example.demo_wanaku.Salesforce.Route;
-//
-//import com.fasterxml.jackson.databind.ObjectMapper;
-//import org.apache.camel.CamelContext;
-//import org.apache.camel.Exchange;
-//import org.apache.camel.builder.RouteBuilder;
-//import org.apache.camel.component.salesforce.SalesforceComponent;
-//import org.apache.camel.component.salesforce.SalesforceLoginConfig;
-//import org.apache.camel.model.rest.RestBindingMode;
-//import org.slf4j.Logger;
-//import org.slf4j.LoggerFactory;
-//import org.springframework.stereotype.Component;
-//
-//import java.net.URI;
-//import java.net.URLEncoder;
-//import java.net.http.HttpClient;
-//import java.net.http.HttpRequest;
-//import java.net.http.HttpResponse;
-//import java.nio.charset.StandardCharsets;
-//import java.util.ArrayList;
-//import java.util.HashMap;
-//import java.util.List;
-//import java.util.Map;
-//import java.util.concurrent.ConcurrentHashMap;
-//import java.util.regex.Matcher;
-//import java.util.regex.Pattern;
-//
-//@Component
-//public class SalesforceRouteBuilder extends RouteBuilder {
-//
-//    private static final Logger LOG = LoggerFactory.getLogger(SalesforceRouteBuilder.class);
-//    private final ObjectMapper objectMapper;
-//
-//    private static final Map<String, SalesforceComponent> componentCache = new ConcurrentHashMap<>();
-//
-//    public SalesforceRouteBuilder(ObjectMapper objectMapper) {
-//        this.objectMapper = objectMapper;
-//    }
-//
-//    @Override
-//    public void configure() {
-//
-//        // ─────────────────────────────────────────
-//        // REST CONFIGURATION
-//        // ─────────────────────────────────────────
-//        restConfiguration()
-//                .component("servlet")                  // uses Spring Boot's embedded servlet (Tomcat/Jetty)
-//                .bindingMode(RestBindingMode.off)       // we handle JSON manually via ObjectMapper
-//                .dataFormatProperty("prettyPrint", "true")
-//                .contextPath("/api")                   // all endpoints prefixed with /api
-//                .port(8080);
-//
-//        // ─────────────────────────────────────────
-//        // REST ENDPOINT: POST /api/salesforce
-//        //
-//        // Required headers (passed as HTTP headers):
-//        //   operation   – create | update | delete | read | convertLead |
-//        //                 getOpportunity | getConvertedLead
-//        //   object      – SObject type, e.g. Lead, Contact, Account …
-//        //   clientId    – Salesforce Connected App client ID
-//        //   clientSecret
-//        //   username
-//        //   password
-//        //   loginUrl    – (optional) defaults to https://login.salesforce.com
-//        // ─────────────────────────────────────────
-//        rest("/salesforce")
-//                .post()
-//                .description("Execute a Salesforce operation")
-//                .consumes("application/json")
-//                .produces("application/json")
-//                .to("direct:parseSalesforceRequest");
-//
-//        // ─────────────────────────────────────────
-//        // BRIDGE ROUTE: Parse raw HTTP body → Map, then forward
-//        // ─────────────────────────────────────────
-//        from("direct:parseSalesforceRequest")
-//                .routeId("salesforceRestBridge")
-//                .process(exchange -> {
-//                    String rawBody = exchange.getIn().getBody(String.class);
-//                    if (rawBody == null || rawBody.isBlank()) {
-//                        throw new IllegalArgumentException("Request body must not be empty");
-//                    }
-//                    Map<String, Object> bodyMap = objectMapper.readValue(rawBody, Map.class);
-//                    exchange.getIn().setBody(bodyMap);
-//
-//                    // Promote ALL known headers from body → Camel headers
-//                    for (String key : List.of(
-//                            "operation", "object",
-//                            "clientId", "clientSecret",
-//                            "username", "password", "loginUrl"   // ← these were missing
-//                    )) {
-//                        promoteHeaderFromBody(exchange, bodyMap, key);
-//                    }
-//                })
-//                .to("direct:handleSalesforce")
-//                .process(exchange -> {
-//                    Object body = exchange.getIn().getBody();
-//                    if (!(body instanceof String)) {
-//                        exchange.getIn().setBody(objectMapper.writeValueAsString(body));
-//                    }
-//                    exchange.getIn().setHeader(Exchange.CONTENT_TYPE, "application/json");
-//                });
-//        // ─────────────────────────────────────────
-//        // MAIN ROUTE: Handle different Salesforce operations
-//        // ─────────────────────────────────────────
-//        from("direct:handleSalesforce")
-//                .routeId("salesforceRoute")
-//                .log("Processing Salesforce request - Operation: ${header.operation}, Object: ${header.object}")
-//                .choice()
-//                .when(simple("${header.operation.toLowerCase()} == 'convertlead'"))
-//                .to("direct:convertLead")
-//                .when(simple("${header.operation.toLowerCase()} == 'getopportunity'"))
-//                .to("direct:getOpportunityByStage")
-//                .when(simple("${header.operation.toLowerCase()} == 'getconvertedlead'"))
-//                .to("direct:getConvertedLead")
-//                .otherwise()
-//                .process(this::generalSalesforceProcessor)
-//                .toD("${header.salesforceComponentName}://${header.operation}SObject" +
-//                        "?sObjectName=${header.sObjectType}" +
-//                        "&sObjectId=${header.sObjectId}" +
-//                        "&rawPayload=true")
-//                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
-//                .choice()
-//                .when(simple("${header.operation} == 'read'"))
-//                .log("Returning read response: ${body}")
-//                .otherwise()
-//                .setBody(simple("{\"status\":\"success\", \"operation\":\"${header.operation}\"}"))
-//                .endChoice()
-//                .end();
-//
-//        // ─────────────────────────────────────────
-//        // ROUTE: Convert Lead via SOAP API
-//        // ─────────────────────────────────────────
-//        from("direct:convertLead")
-//                .routeId("salesforceConvertLeadRoute")
-//                .log("Processing Lead Conversion via SOAP API: ${body}")
-//                .process(exchange -> {
-//                    Map<String, Object> payload = exchange.getIn().getBody(Map.class);
-//
-//                    String clientId     = exchange.getIn().getHeader("clientId", String.class);
-//                    String clientSecret = exchange.getIn().getHeader("clientSecret", String.class);
-//                    String username     = exchange.getIn().getHeader("username", String.class);
-//                    String password     = exchange.getIn().getHeader("password", String.class);
-//                    String loginUrl     = exchange.getIn().getHeader("loginUrl", String.class);
-//                    if (loginUrl == null || loginUrl.isBlank()) {
-//                        loginUrl = "https://login.salesforce.com";
-//                    }
-//
-//                    String tokenUrl = loginUrl + "/services/oauth2/token";
-//                    String tokenRequestBody = "grant_type=password"
-//                            + "&client_id="     + URLEncoder.encode(clientId,     StandardCharsets.UTF_8)
-//                            + "&client_secret=" + URLEncoder.encode(clientSecret, StandardCharsets.UTF_8)
-//                            + "&username="      + URLEncoder.encode(username,     StandardCharsets.UTF_8)
-//                            + "&password="      + URLEncoder.encode(password,     StandardCharsets.UTF_8);
-//
-//                    HttpClient httpClient = HttpClient.newHttpClient();
-//                    HttpRequest tokenRequest = HttpRequest.newBuilder()
-//                            .uri(URI.create(tokenUrl))
-//                            .header("Content-Type", "application/x-www-form-urlencoded")
-//                            .POST(HttpRequest.BodyPublishers.ofString(tokenRequestBody))
-//                            .build();
-//
-//                    HttpResponse<String> tokenResponse = httpClient.send(tokenRequest, HttpResponse.BodyHandlers.ofString());
-//                    Map<String, Object> tokenJson = objectMapper.readValue(tokenResponse.body(), Map.class);
-//                    String accessToken = (String) tokenJson.get("access_token");
-//                    String instanceUrl = (String) tokenJson.get("instance_url");
-//
-//                    if (accessToken == null) {
-//                        throw new RuntimeException("Failed to obtain Salesforce access token");
-//                    }
-//
-//                    String leadId = (String) payload.get("leadId");
-//                    if (leadId == null || leadId.isBlank()) {
-//                        throw new IllegalArgumentException("leadId is required for convertLead");
-//                    }
-//
-//                    String convertedStatus        = payload.getOrDefault("convertedStatus", "Closed - Converted").toString();
-//                    String accountId              = (String) payload.get("accountId");
-//                    String contactId              = (String) payload.get("contactId");
-//                    String opportunityId          = (String) payload.get("opportunityId");
-//                    boolean doNotCreateOpportunity = (opportunityId == null);
-//
-//                    StringBuilder soap = new StringBuilder();
-//                    soap.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
-//                            .append("<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:urn=\"urn:enterprise.soap.sforce.com\">")
-//                            .append("<soapenv:Header>")
-//                            .append("  <urn:CallOptions><urn:client>AutoX</urn:client></urn:CallOptions>")
-//                            .append("  <urn:SessionHeader><urn:sessionId>").append(accessToken).append("</urn:sessionId></urn:SessionHeader>")
-//                            .append("</soapenv:Header>")
-//                            .append("<soapenv:Body>")
-//                            .append("  <urn:convertLead>")
-//                            .append("    <urn:leadConverts>")
-//                            .append("      <urn:convertedStatus>").append(convertedStatus).append("</urn:convertedStatus>")
-//                            .append("      <urn:doNotCreateOpportunity>").append(doNotCreateOpportunity).append("</urn:doNotCreateOpportunity>")
-//                            .append("      <urn:leadId>").append(leadId).append("</urn:leadId>")
-//                            .append("      <urn:overwriteLeadSource>false</urn:overwriteLeadSource>")
-//                            .append("      <urn:sendNotificationEmail>false</urn:sendNotificationEmail>");
-//                    if (accountId    != null) soap.append("      <urn:accountId>").append(accountId).append("</urn:accountId>");
-//                    if (contactId    != null) soap.append("      <urn:contactId>").append(contactId).append("</urn:contactId>");
-//                    if (opportunityId != null) soap.append("      <urn:opportunityId>").append(opportunityId).append("</urn:opportunityId>");
-//                    soap.append("    </urn:leadConverts>")
-//                            .append("  </urn:convertLead>")
-//                            .append("</soapenv:Body>")
-//                            .append("</soapenv:Envelope>");
-//
-//                    String soapUrl = instanceUrl + "/services/Soap/c/59.0";
-//                    HttpRequest soapRequest = HttpRequest.newBuilder()
-//                            .uri(URI.create(soapUrl))
-//                            .header("Content-Type", "text/xml; charset=UTF-8")
-//                            .header("SOAPAction", "convertLead")
-//                            .POST(HttpRequest.BodyPublishers.ofString(soap.toString()))
-//                            .build();
-//
-//                    HttpResponse<String> soapResponse = httpClient.send(soapRequest, HttpResponse.BodyHandlers.ofString());
-//
-//                    Map<String, Object> response = new HashMap<>();
-//                    String responseXml = soapResponse.body();
-//
-//                    if (soapResponse.statusCode() == 200) {
-//                        boolean success = !responseXml.contains("<success>false</success>");
-//                        response.put("success",       success);
-//                        response.put("leadId",        extractXmlValue(responseXml, "leadId"));
-//                        response.put("accountId",     extractXmlValue(responseXml, "accountId"));
-//                        response.put("contactId",     extractXmlValue(responseXml, "contactId"));
-//                        response.put("opportunityId", extractXmlValue(responseXml, "opportunityId"));
-//                    } else {
-//                        response.put("success", false);
-//                        response.put("errors",  List.of(Map.of("message", responseXml)));
-//                    }
-//
-//                    exchange.getIn().setBody(response);
-//                    exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
-//                });
-//
-//        // ─────────────────────────────────────────
-//        // ROUTE: Get Opportunity by Stage
-//        // ─────────────────────────────────────────
-//        from("direct:getOpportunityByStage")
-//                .routeId("salesforceGetOpportunityRoute")
-//                .log("Fetching Opportunities for Account: ${body[AccountName]}")
-//                .process(exchange -> {
-//                    Map<String, Object> payload = exchange.getIn().getBody(Map.class);
-//
-//                    String clientId     = exchange.getIn().getHeader("clientId", String.class);
-//                    String clientSecret = exchange.getIn().getHeader("clientSecret", String.class);
-//                    String username     = exchange.getIn().getHeader("username", String.class);
-//                    String password     = exchange.getIn().getHeader("password", String.class);
-//                    String loginUrl     = exchange.getIn().getHeader("loginUrl", String.class);
-//
-//                    String componentName = "salesforce" + clientId.hashCode();
-//                    getOrCreateSalesforceComponent(componentName, clientId, clientSecret,
-//                            username, password, loginUrl, exchange.getContext());
-//
-//                    exchange.getIn().setHeader("salesforceComponentName", componentName);
-//
-//                    String selectFields = "SELECT Id, Name, StageName, Amount, CloseDate, AccountId, Account.Name, " +
-//                            "OwnerId, Owner.Name, ContactId, Probability, Description, LeadSource, Type, NextStep, " +
-//                            "ForecastCategory, IsClosed, IsWon, CreatedDate, LastModifiedDate FROM Opportunity";
-//
-//                    List<String> conditions = new ArrayList<>();
-//                    if (payload.get("AccountName") != null)
-//                        conditions.add("Account.Name = '" + escapeSOQL(payload.get("AccountName").toString()) + "'");
-//                    if (payload.get("StageName")   != null)
-//                        conditions.add("StageName = '"    + payload.get("StageName")   + "'");
-//                    if (payload.get("Name")        != null)
-//                        conditions.add("Name = '"         + payload.get("Name")        + "'");
-//                    if (payload.get("AccountId")   != null)
-//                        conditions.add("AccountId = '"    + payload.get("AccountId")   + "'");
-//
-//                    String query = selectFields;
-//                    if (!conditions.isEmpty()) query += " WHERE " + String.join(" AND ", conditions);
-//                    query += " ORDER BY CreatedDate DESC";
-//
-//                    exchange.getIn().setHeader("sObjectQuery", query);
-//                })
-//                .toD("${header.salesforceComponentName}://query?sObjectQuery=${header.sObjectQuery}&rawPayload=true")
-//                .process(exchange -> {
-//                    String raw = exchange.getIn().getBody(String.class);
-//                    Map<String, Object> result = objectMapper.readValue(raw, Map.class);
-//                    exchange.getIn().setBody(result);
-//                    exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
-//                });
-//    }
-//
-//    // ── Helpers ──────────────────────────────────────────────────────────────
-//
-//    /**
-//     * If the HTTP header is absent, try to pull the value from the JSON body map
-//     * and set it as a Camel header (does NOT remove it from the body map).
-//     */
-//    private void promoteHeaderFromBody(Exchange exchange, Map<String, Object> body, String key) {
-//        if (exchange.getIn().getHeader(key) == null && body.containsKey(key)) {
-//            exchange.getIn().setHeader(key, body.get(key).toString());
-//        }
-//    }
-//
-//    private void generalSalesforceProcessor(Exchange exchange) throws Exception {
-//        Map<String, Object> payload = exchange.getIn().getBody(Map.class);
-//
-//        if (payload == null || payload.isEmpty()) {
-//            throw new IllegalArgumentException("Payload cannot be null or empty");
-//        }
-//
-//        String objectType   = exchange.getIn().getHeader("object",       String.class);
-//        String operation    = exchange.getIn().getHeader("operation",     String.class);
-//        String clientId     = exchange.getIn().getHeader("clientId",     String.class);
-//        String clientSecret = exchange.getIn().getHeader("clientSecret", String.class);
-//        String username     = exchange.getIn().getHeader("username",     String.class);
-//        String password     = exchange.getIn().getHeader("password",     String.class);
-//        String loginUrl     = exchange.getIn().getHeader("loginUrl",     String.class);
-//
-//        if (objectType == null || operation == null || clientId == null ||
-//                clientSecret == null || username == null || password == null) {
-//            throw new IllegalArgumentException("Missing required headers");
-//        }
-//
-//        String componentName = "salesforce" + clientId.hashCode();
-//        getOrCreateSalesforceComponent(componentName, clientId, clientSecret,
-//                username, password, loginUrl, exchange.getContext());
-//
-//        exchange.getIn().setHeader("sObjectType",             objectType);
-//        exchange.getIn().setHeader("operation",               operation);
-//        exchange.getIn().setHeader("salesforceComponentName", componentName);
-//
-//        Object id = payload.get("Id");
-//        if (id != null && ("update".equalsIgnoreCase(operation) ||
-//                "delete".equalsIgnoreCase(operation) ||
-//                "read".equalsIgnoreCase(operation))) {
-//            exchange.getIn().setHeader("sObjectId", id);
-//            payload.remove("Id");
-//        }
-//
-//        exchange.getIn().setBody(objectMapper.writeValueAsString(payload));
-//    }
-//
-//    private String escapeSOQL(String value) {
-//        if (value == null) return "";
-//        return value.replace("'", "\\'").replace("\\", "\\\\");
-//    }
-//
-//    private String extractXmlValue(String xml, String tagName) {
-//        Pattern pattern = Pattern.compile(
-//                "<(?:[^:>]+:)?" + Pattern.quote(tagName) + ">(.*?)</(?:[^:>]+:)?" + Pattern.quote(tagName) + ">",
-//                Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-//        Matcher matcher = pattern.matcher(xml);
-//        return matcher.find() ? matcher.group(1).trim() : null;
-//    }
-//
-//    private synchronized SalesforceComponent getOrCreateSalesforceComponent(
-//            String componentName, String clientId, String clientSecret,
-//            String username, String password, String loginUrl, CamelContext context) {
-//
-//        SalesforceComponent cached = componentCache.get(componentName);
-//        if (cached != null) return cached;
-//
-//        org.apache.camel.Component existing = context.hasComponent(componentName);
-//        if (existing instanceof SalesforceComponent sfComponent) {
-//            componentCache.put(componentName, sfComponent);
-//            return sfComponent;
-//        }
-//
-//        SalesforceComponent salesforceComponent = new SalesforceComponent(context);
-//        SalesforceLoginConfig loginConfig = new SalesforceLoginConfig();
-//        loginConfig.setClientId(clientId);
-//        loginConfig.setClientSecret(clientSecret);
-//        loginConfig.setUserName(username);
-//        loginConfig.setPassword(password);
-//        loginConfig.setLoginUrl(loginUrl != null ? loginUrl : "https://login.salesforce.com");
-//
-//        salesforceComponent.setLoginConfig(loginConfig);
-//        context.addComponent(componentName, salesforceComponent);
-//        componentCache.put(componentName, salesforceComponent);
-//
-//        return salesforceComponent;
-//    }
-//
-//    public static void clearComponentCache() {
-//        LOG.info("Clearing Salesforce component cache");
-//        componentCache.clear();
-//    }
-//}
