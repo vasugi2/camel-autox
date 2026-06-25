@@ -9,10 +9,10 @@
 		<relativePath/>
 	</parent>
 
-	<groupId>com.example</groupId>
-	<artifactId>demo_wanaku</artifactId>
+	<groupId>com.autox</groupId>
+	<artifactId>McpWanaku</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>demo_wanaku</name>
+	<name>McpWanaku</name>
 	<description>Demo project for Spring Boot</description>
 	<url/>
 	<licenses>
