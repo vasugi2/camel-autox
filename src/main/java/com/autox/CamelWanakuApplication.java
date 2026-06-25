@@ -15,7 +15,7 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 
 @SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })
-@ComponentScan(basePackages = "com.AutoX.demo_wanaku")
+@ComponentScan(basePackages = "com.autox")
 public class CamelWanakuApplication {
 
 	public static void main(String[] args) {
