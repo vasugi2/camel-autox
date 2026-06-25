@@ -10,10 +10,10 @@
 	</parent>
 
 	<groupId>com.autox</groupId>
-	<artifactId>McpWanaku</artifactId>
+	<artifactId>mcp</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>McpWanaku</name>
-	<description>Demo project for Spring Boot</description>
+	<name>mcp</name>
+	<description>Auto-x MCP server</description>
 	<url/>
 	<licenses>
 		<license/>

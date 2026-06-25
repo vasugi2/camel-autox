@@ -1,5 +1,0 @@
-wanaku:
-  targets:
-    enabled: true
-    config:
-      location: /data/targets.yaml
