@@ -1,12 +1,15 @@
+
 package com.autox.mcp.salesforce;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
+import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.salesforce.SalesforceComponent;
 import org.apache.camel.component.salesforce.SalesforceLoginConfig;
+import org.apache.camel.component.salesforce.api.SalesforceException;
 import org.apache.camel.model.rest.RestBindingMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +82,12 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
         boolean isExpired(long nowMs) {
             return nowMs - createdAtMs > CACHE_TTL_MS;
+        }
+
+        boolean isUsable(CamelContext context, String componentName) {
+            return component != null
+                    && component.isStarted()
+                    && context.hasComponent(componentName) != null;
         }
     }
 
@@ -263,21 +272,59 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
         onException(IllegalArgumentException.class)
                 .handled(true)
+                .process(this::removeSensitiveInternalHeaders)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
                 .setBody(exchange -> {
-                    String msg = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage();
+                    Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+                    String msg = ex != null ? ex.getMessage() : "Bad request";
                     return buildErrorJson(400, "Bad Request", msg);
                 })
                 .log("Validation error: ${exception.message}");
 
+        onException(SalesforceException.class)
+                .handled(true)
+                .process(exchange -> {
+                    String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+                    Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+
+                    if (isStoppedSalesforceClientError(ex)) {
+                        LOG.warn("Salesforce client stopped during request. Removing cached component: {}", componentName);
+                        removeBrokenSalesforceComponent(componentName, exchange.getContext());
+                    }
+
+                    removeSensitiveInternalHeaders(exchange);
+                })
+                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(502))
+                .setBody(exchange -> buildErrorJson(
+                        502,
+                        "Salesforce Error",
+                        "Salesforce request failed. Please retry. If it continues, check credentials, Salesforce availability, and requested object/fields."
+                ))
+                .log("Salesforce error: ${exception.message}");
+
         onException(Exception.class)
                 .handled(true)
+                .process(exchange -> {
+                    Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+                    String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+
+                    if (isStoppedSalesforceClientError(ex)) {
+                        LOG.warn("Stopped Salesforce client detected in generic exception. Removing cached component: {}", componentName);
+                        removeBrokenSalesforceComponent(componentName, exchange.getContext());
+                    }
+
+                    removeSensitiveInternalHeaders(exchange);
+                })
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
                 .setBody(exchange -> {
-                    String msg = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage();
-                    return buildErrorJson(500, "Internal Server Error", msg);
-                })
-                .log("Unexpected error: ${exception.message}");
+                    Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+                    LOG.error("Unexpected Salesforce route error: {}", ex != null ? ex.getMessage() : "unknown", ex);
+                    return buildErrorJson(
+                            500,
+                            "Internal Server Error",
+                            "Request failed due to an internal processing error."
+                    );
+                });
 
         restConfiguration()
                 .component("servlet")
@@ -309,11 +356,12 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 .process(exchange -> exchange.getMessage().setBody(objectMapper.writeValueAsString(Map.of(
                         "status", "success",
                         "message", "Salesforce connection test passed"
-                ))));
+                ))))
+                .process(this::removeSensitiveInternalHeaders);
 
         from("direct:handleSalesforceJson")
                 .routeId("salesforce-universal-route")
-                .log("Incoming SF request")
+                .log("Incoming Salesforce request")
                 .process(this::sanitizeJsonBody)
                 .unmarshal().json(org.apache.camel.model.dataformat.JsonLibrary.Jackson)
                 .process(this::processRequest)
@@ -321,54 +369,42 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 .choice()
 
                 .when(simple("${header.sfOperation} == 'query'"))
-                .toD("${header.salesforceComponentName}://query"
-                        + "?sObjectQuery=${header.encodedSoqlQuery}"
-                        + "&rawPayload=true")
+                .process(this::executeSalesforceWithRetry)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
-                .log("QUERY OK → ${body}")
+                .log("QUERY OK")
 
                 .when(simple("${header.sfOperation} == 'delete'"))
-                .toD("${header.salesforceComponentName}://deleteSObject"
-                        + "?sObjectName=${header.sObjectType}"
-                        + "&sObjectId=${header.sObjectId}"
-                        + "&rawPayload=true")
+                .process(this::executeSalesforceWithRetry)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
                 .setBody(simple("{\"status\":\"success\",\"operation\":\"delete\","
                         + "\"object\":\"${header.sObjectType}\","
                         + "\"id\":\"${header.sObjectId}\"}"))
-                .log("DELETE OK → ${body}")
+                .log("DELETE OK")
 
                 .when(simple("${header.sfOperation} == 'create'"))
-                .toD("${header.salesforceComponentName}://createSObject"
-                        + "?sObjectName=${header.sObjectType}"
-                        + "&rawPayload=true")
+                .process(this::executeSalesforceWithRetry)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(201))
-                .log("CREATE OK → ${body}")
+                .log("CREATE OK")
 
                 .when(simple("${header.sfOperation} == 'get'"))
-                .toD("${header.salesforceComponentName}://getSObject"
-                        + "?sObjectName=${header.sObjectType}"
-                        + "&sObjectId=${header.sObjectId}"
-                        + "&rawPayload=true")
+                .process(this::executeSalesforceWithRetry)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
-                .log("GET OK → ${body}")
+                .log("GET OK")
 
                 .when(simple("${header.sfOperation} == 'update'"))
-                .toD("${header.salesforceComponentName}://updateSObject"
-                        + "?sObjectName=${header.sObjectType}"
-                        + "&sObjectId=${header.sObjectId}"
-                        + "&rawPayload=true")
+                .process(this::executeSalesforceWithRetry)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
                 .setBody(simple("{\"status\":\"success\",\"operation\":\"update\","
                         + "\"object\":\"${header.sObjectType}\","
                         + "\"id\":\"${header.sObjectId}\"}"))
-                .log("UPDATE OK → ${body}")
+                .log("UPDATE OK")
 
                 .otherwise()
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
                 .setBody(simple("{\"status\":\"error\",\"message\":"
                         + "\"Unknown operation: ${header.sfOperation}\"}"))
-                .end();
+                .end()
+                .process(this::removeSensitiveInternalHeaders);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -428,27 +464,22 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             CamelContext context) {
 
         long nowMs = System.currentTimeMillis();
-        cleanupExpiredComponents(context, nowMs);
-
-        CachedSalesforceComponent cached = COMPONENT_CACHE.get(componentName);
-        if (cached != null && !cached.isExpired(nowMs)) {
-            LOG.debug("Cache HIT - reusing SalesforceComponent: {}", componentName);
-            return;
-        }
 
         synchronized (COMPONENT_CACHE) {
-            nowMs = System.currentTimeMillis();
-            cached = COMPONENT_CACHE.get(componentName);
-            if (cached != null && !cached.isExpired(nowMs)) {
-                LOG.debug("Cache HIT - reusing SalesforceComponent after lock: {}", componentName);
-                return;
-            }
+            CachedSalesforceComponent cached = COMPONENT_CACHE.get(componentName);
 
             if (cached != null) {
-                evictComponent(componentName, context, cached.component);
+                if (!cached.isExpired(nowMs) && cached.isUsable(context, componentName)) {
+                    LOG.debug("Salesforce component cache HIT: {}", componentName);
+                    return;
+                }
+
+                LOG.warn("Salesforce component cache entry expired/stopped/missing. Recreating: {}", componentName);
+                COMPONENT_CACHE.remove(componentName);
+                safeRemoveComponent(componentName, context, cached.component);
             }
 
-            LOG.info("Cache MISS - creating new SalesforceComponent: {}", componentName);
+            LOG.info("Creating Salesforce component: {}", componentName);
 
             SalesforceLoginConfig loginConfig = new SalesforceLoginConfig();
             loginConfig.setClientId(clientId);
@@ -463,39 +494,238 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
             SalesforceComponent component = new SalesforceComponent(context);
             component.setLoginConfig(loginConfig);
-            context.addComponent(componentName, component);
 
             try {
+                context.addComponent(componentName, component);
                 component.start();
+
                 COMPONENT_CACHE.put(componentName, new CachedSalesforceComponent(component, nowMs));
-                LOG.info("SalesforceComponent started and cached: {}", componentName);
-            } catch (Exception e) {
-                context.removeComponent(componentName);
-                throw new IllegalArgumentException(
-                        "Salesforce authentication failed. Check clientId/clientSecret/username/password/loginUrl.", e);
+                LOG.info("Salesforce component registered and started: {}", componentName);
+
+            } catch (Exception ex) {
+                LOG.error("Failed to initialize Salesforce component '{}': {}", componentName, ex.getMessage(), ex);
+                safeRemoveComponent(componentName, context, component);
+                throw new IllegalStateException("Failed to initialize Salesforce component", ex);
             }
         }
     }
 
+    /**
+     * Do not call this method inside active request flow. Use only from a controlled scheduled cleanup
+     * if you later add reference tracking or can guarantee no in-flight request is using the component.
+     */
     private void cleanupExpiredComponents(CamelContext context, long nowMs) {
         for (Map.Entry<String, CachedSalesforceComponent> entry : COMPONENT_CACHE.entrySet()) {
             CachedSalesforceComponent cached = entry.getValue();
             if (cached != null && cached.isExpired(nowMs) && COMPONENT_CACHE.remove(entry.getKey(), cached)) {
-                evictComponent(entry.getKey(), context, cached.component);
+                safeRemoveComponent(entry.getKey(), context, cached.component);
             }
         }
     }
 
-    private void evictComponent(String componentName, CamelContext context, SalesforceComponent component) {
+    private void safeRemoveComponent(String componentName, CamelContext context, SalesforceComponent component) {
         try {
-            if (component != null) component.stop();
+            if (component != null && component.isStarted()) {
+                component.stop();
+            }
         } catch (Exception stopEx) {
-            LOG.warn("Error stopping SalesforceComponent '{}': {}", componentName, stopEx.getMessage());
+            LOG.warn("Error stopping Salesforce component '{}': {}", componentName, stopEx.getMessage());
         }
+
         try {
-            context.removeComponent(componentName);
+            if (context.hasComponent(componentName) != null) {
+                context.removeComponent(componentName);
+            }
         } catch (Exception removeEx) {
-            LOG.warn("Error removing SalesforceComponent '{}': {}", componentName, removeEx.getMessage());
+            LOG.warn("Error removing Salesforce component '{}': {}", componentName, removeEx.getMessage());
+        }
+    }
+
+    private void executeSalesforceWithRetry(Exchange exchange) throws Exception {
+        String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+        String operation = exchange.getIn().getHeader("sfOperation", String.class);
+
+        requireNonBlank(componentName, "salesforceComponentName");
+        requireNonBlank(operation, "sfOperation");
+
+        String endpointUri = buildSalesforceEndpointUri(exchange, componentName, operation);
+        Exception firstFailure = null;
+
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            ProducerTemplate template = null;
+
+            try {
+                LOG.info("Executing Salesforce operation='{}', attempt={}", operation, attempt);
+
+                template = exchange.getContext().createProducerTemplate();
+                Exchange response = template.request(endpointUri, request -> {
+                    request.getIn().setHeaders(new HashMap<>(exchange.getIn().getHeaders()));
+                    request.getIn().setBody(exchange.getIn().getBody());
+                });
+
+                if (response.getException() != null) {
+                    throw response.getException();
+                }
+
+                exchange.getMessage().setHeaders(new HashMap<>(exchange.getIn().getHeaders()));
+                exchange.getMessage().setBody(response.getMessage().getBody());
+                return;
+
+            } catch (Exception ex) {
+                firstFailure = ex;
+
+                if (attempt == 1 && isStoppedSalesforceClientError(ex)) {
+                    LOG.warn("Detected stopped Salesforce client for component '{}'. Recreating and retrying once.",
+                            componentName);
+
+                    removeBrokenSalesforceComponent(componentName, exchange.getContext());
+                    recreateSalesforceComponentFromExchange(exchange);
+
+                    componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+                    endpointUri = buildSalesforceEndpointUri(exchange, componentName, operation);
+                    continue;
+                }
+
+                throw ex;
+
+            } finally {
+                if (template != null) {
+                    try {
+                        template.stop();
+                    } catch (Exception stopEx) {
+                        LOG.warn("Error stopping ProducerTemplate: {}", stopEx.getMessage());
+                    }
+                }
+            }
+        }
+
+        throw firstFailure;
+    }
+
+    private String buildSalesforceEndpointUri(Exchange exchange, String componentName, String operation) {
+        String objectType = exchange.getIn().getHeader("sObjectType", String.class);
+        String objectId = exchange.getIn().getHeader("sObjectId", String.class);
+        String encodedSoql = exchange.getIn().getHeader("encodedSoqlQuery", String.class);
+
+        switch (operation) {
+            case "query":
+                requireNonBlank(encodedSoql, "encodedSoqlQuery");
+                return componentName + "://query"
+                        + "?sObjectQuery=" + encodedSoql
+                        + "&rawPayload=true";
+
+            case "delete":
+                requireNonBlank(objectType, "sObjectType");
+                requireNonBlank(objectId, "sObjectId");
+                return componentName + "://deleteSObject"
+                        + "?sObjectName=" + urlEncode(objectType)
+                        + "&sObjectId=" + urlEncode(objectId)
+                        + "&rawPayload=true";
+
+            case "create":
+                requireNonBlank(objectType, "sObjectType");
+                return componentName + "://createSObject"
+                        + "?sObjectName=" + urlEncode(objectType)
+                        + "&rawPayload=true";
+
+            case "get":
+                requireNonBlank(objectType, "sObjectType");
+                requireNonBlank(objectId, "sObjectId");
+                return componentName + "://getSObject"
+                        + "?sObjectName=" + urlEncode(objectType)
+                        + "&sObjectId=" + urlEncode(objectId)
+                        + "&rawPayload=true";
+
+            case "update":
+                requireNonBlank(objectType, "sObjectType");
+                requireNonBlank(objectId, "sObjectId");
+                return componentName + "://updateSObject"
+                        + "?sObjectName=" + urlEncode(objectType)
+                        + "&sObjectId=" + urlEncode(objectId)
+                        + "&rawPayload=true";
+
+            default:
+                throw new IllegalArgumentException("Unknown Salesforce operation: " + operation);
+        }
+    }
+
+    private void recreateSalesforceComponentFromExchange(Exchange exchange) {
+        String clientId = exchange.getIn().getHeader("sfInternalClientId", String.class);
+        String clientSecret = exchange.getIn().getHeader("sfInternalClientSecret", String.class);
+        String username = exchange.getIn().getHeader("sfInternalUsername", String.class);
+        String password = exchange.getIn().getHeader("sfInternalPassword", String.class);
+        String loginUrl = exchange.getIn().getHeader("sfInternalLoginUrl", String.class);
+
+        if (loginUrl == null || loginUrl.trim().isEmpty()) {
+            loginUrl = "https://login.salesforce.com";
+        }
+
+        requireNonBlank(clientId, "clientId");
+        requireNonBlank(clientSecret, "clientSecret");
+        requireNonBlank(username, "username");
+        requireNonBlank(password, "password");
+
+        String componentKey = buildComponentKey(clientId, clientSecret, username, password, loginUrl);
+
+        getOrCreateSalesforceComponent(
+                componentKey,
+                clientId,
+                clientSecret,
+                username,
+                password,
+                loginUrl,
+                exchange.getContext()
+        );
+
+        exchange.getIn().setHeader("salesforceComponentName", componentKey);
+    }
+
+    private boolean isStoppedSalesforceClientError(Throwable throwable) {
+        Throwable current = throwable;
+
+        while (current != null) {
+            String message = current.getMessage();
+
+            if (message != null) {
+                String lower = message.toLowerCase(Locale.ROOT);
+
+                if (lower.contains("salesforcehttpclient") && lower.contains("stopped")) {
+                    return true;
+                }
+
+                if (lower.contains("salesforce") && lower.contains("is stopped")) {
+                    return true;
+                }
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
+    }
+
+    private void removeBrokenSalesforceComponent(String componentName, CamelContext context) {
+        if (componentName == null || componentName.trim().isEmpty()) {
+            return;
+        }
+
+        synchronized (COMPONENT_CACHE) {
+            CachedSalesforceComponent cached = COMPONENT_CACHE.remove(componentName);
+
+            if (cached != null) {
+                LOG.warn("Removing broken Salesforce component from cache: {}", componentName);
+                safeRemoveComponent(componentName, context, cached.component);
+                return;
+            }
+
+            try {
+                if (context.hasComponent(componentName) != null) {
+                    LOG.warn("Removing broken Salesforce component from Camel context: {}", componentName);
+                    context.removeComponent(componentName);
+                }
+            } catch (Exception ex) {
+                LOG.warn("Error removing broken Salesforce component '{}': {}", componentName, ex.getMessage());
+            }
         }
     }
 
@@ -627,6 +857,12 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         if (!"query".equals(sfOperation)) requireNonBlank(objectType, "object");
 
         if (loginUrl == null || loginUrl.isEmpty()) loginUrl = "https://login.salesforce.com";
+
+        exchange.getIn().setHeader("sfInternalClientId", clientId);
+        exchange.getIn().setHeader("sfInternalClientSecret", clientSecret);
+        exchange.getIn().setHeader("sfInternalUsername", username);
+        exchange.getIn().setHeader("sfInternalPassword", password);
+        exchange.getIn().setHeader("sfInternalLoginUrl", loginUrl);
 
         if (objectType != null && !registry.isKnownObject(objectType)) {
             LOG.warn("SObject '{}' not in registry — field filtering uses generic fallback", objectType);
@@ -801,6 +1037,23 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             LOG.warn("Failed to convert Java Map format '{}': {}", javaMapStr, e.getMessage());
             return "{}";
         }
+    }
+
+    private void removeSensitiveInternalHeaders(Exchange exchange) {
+        if (exchange == null) return;
+
+        removeSensitiveHeadersFromMessage(exchange.getIn());
+        removeSensitiveHeadersFromMessage(exchange.getMessage());
+    }
+
+    private void removeSensitiveHeadersFromMessage(org.apache.camel.Message message) {
+        if (message == null) return;
+
+        message.removeHeader("sfInternalClientId");
+        message.removeHeader("sfInternalClientSecret");
+        message.removeHeader("sfInternalUsername");
+        message.removeHeader("sfInternalPassword");
+        message.removeHeader("sfInternalLoginUrl");
     }
 
     // ════════════════════════════════════════════════════════════════════════
