@@ -2,6 +2,7 @@
 package com.autox.mcp.salesforce;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
@@ -15,25 +16,35 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.Set;
 
 @Component
+@SuppressWarnings({"java:S1192", "java:S135", "java:S3776"})
 public class SalesforceRouteBuilder extends RouteBuilder {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SalesforceRouteBuilder.class);
-    private static final long CACHE_TTL_MS = 90L * 60L * 1000L;
+    private static final Logger LOGGER = LoggerFactory.getLogger(SalesforceRouteBuilder.class);
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+    private static final String DEFAULT_LOGIN_URL = "https://login.salesforce.com";
+    private static final Duration SALESFORCE_AUTH_TIMEOUT = Duration.ofSeconds(20);
     private static final int SOQL_MAX_LIMIT = 200;
-
-    // ════════════════════════════════════════════════════════════════════════
-    //  Component Cache  (merged from Document 1)
-    // ════════════════════════════════════════════════════════════════════════
-    private static final Map<String, CachedSalesforceComponent> COMPONENT_CACHE =
-            new ConcurrentHashMap<>();
 
     private static final Set<String> SYSTEM_READ_ONLY_FIELDS = new HashSet<>(Arrays.asList(
             "Id", "CreatedDate", "LastModifiedDate", "SystemModstamp",
@@ -64,6 +75,14 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             "customFields"
     );
 
+    private static final List<String> SENSITIVE_INTERNAL_HEADERS = Arrays.asList(
+            "sfInternalClientId",
+            "sfInternalClientSecret",
+            "sfInternalUsername",
+            "sfInternalPassword",
+            "sfInternalLoginUrl"
+    );
+
     private final ObjectMapper objectMapper;
     private final Registry registry = new Registry();
 
@@ -71,23 +90,19 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         this.objectMapper = objectMapper;
     }
 
-    static class CachedSalesforceComponent {
-        private final SalesforceComponent component;
-        private final long createdAtMs;
-
-        CachedSalesforceComponent(SalesforceComponent component, long createdAtMs) {
-            this.component = component;
-            this.createdAtMs = createdAtMs;
+    static class SalesforceRequestException extends RuntimeException {
+        SalesforceRequestException(String message) {
+            super(message);
         }
 
-        boolean isExpired(long nowMs) {
-            return nowMs - createdAtMs > CACHE_TTL_MS;
+        SalesforceRequestException(String message, Throwable cause) {
+            super(message, cause);
         }
+    }
 
-        boolean isUsable(CamelContext context, String componentName) {
-            return component != null
-                    && component.isStarted()
-                    && context.hasComponent(componentName) != null;
+    static class SalesforceComponentException extends RuntimeException {
+        SalesforceComponentException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 
@@ -221,7 +236,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
         public boolean isSafeFieldName(String fieldName) {
             return fieldName != null
-                    && fieldName.matches("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)?");
+                    && fieldName.matches("[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)?");
         }
 
         public Map<String, Object> filterPayload(String objectType, Map<String, Object> payload) {
@@ -270,7 +285,14 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     @Override
     public void configure() {
 
-        onException(IllegalArgumentException.class)
+        /*
+         * Every normal route execution gets a unique Salesforce component.
+         * This cleanup prevents stale STOPPED SalesforceHttpClient instances from being reused.
+         */
+        onCompletion()
+                .process(this::cleanupRequestScopedSalesforceComponent);
+
+        onException(SalesforceRequestException.class, IllegalArgumentException.class)
                 .handled(true)
                 .process(this::removeSensitiveInternalHeaders)
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
@@ -281,17 +303,16 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 })
                 .log("Validation error: ${exception.message}");
 
-        onException(SalesforceException.class)
+        onException(SalesforceException.class, SalesforceComponentException.class)
                 .handled(true)
                 .process(exchange -> {
-                    String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
                     Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
 
                     if (isStoppedSalesforceClientError(ex)) {
-                        LOG.warn("Salesforce client stopped during request. Removing cached component: {}", componentName);
-                        removeBrokenSalesforceComponent(componentName, exchange.getContext());
+                        LOGGER.warn("Salesforce client stopped during request. Request-scoped component will be cleaned up.");
                     }
 
+                    cleanupRequestScopedSalesforceComponent(exchange);
                     removeSensitiveInternalHeaders(exchange);
                 })
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(502))
@@ -306,19 +327,18 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 .handled(true)
                 .process(exchange -> {
                     Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
-                    String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
 
                     if (isStoppedSalesforceClientError(ex)) {
-                        LOG.warn("Stopped Salesforce client detected in generic exception. Removing cached component: {}", componentName);
-                        removeBrokenSalesforceComponent(componentName, exchange.getContext());
+                        LOGGER.warn("Stopped Salesforce client detected in generic exception. Request-scoped component will be cleaned up.");
                     }
 
+                    cleanupRequestScopedSalesforceComponent(exchange);
                     removeSensitiveInternalHeaders(exchange);
                 })
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
                 .setBody(exchange -> {
                     Exception ex = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
-                    LOG.error("Unexpected Salesforce route error: {}", ex != null ? ex.getMessage() : "unknown", ex);
+                    LOGGER.error("Unexpected Salesforce route error: {}", ex != null ? ex.getMessage() : "unknown", ex);
                     return buildErrorJson(
                             500,
                             "Internal Server Error",
@@ -410,19 +430,19 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     // ════════════════════════════════════════════════════════════════════════
     //  Salesforce Connection Test (health check — bypasses cache)
     // ════════════════════════════════════════════════════════════════════════
-    private void prepareSalesforceConnectionTest(Exchange exchange) throws Exception {
+    private void prepareSalesforceConnectionTest(Exchange exchange) {
 
         Map<String, Object> body = exchange.getIn().getBody(Map.class);
         if (body == null || body.isEmpty()) {
-            throw new IllegalArgumentException("Request body cannot be empty");
+            throw new SalesforceRequestException("Request body cannot be empty");
         }
 
         String clientId     = pullString(body, "clientId");
         String clientSecret = pullString(body, "clientSecret");
         String username     = pullString(body, "username");
         String password     = pullString(body, "password");
-        String loginUrl     = Optional.ofNullable(pullString(body, "loginUrl"))
-                .orElse("https://login.salesforce.com");
+        String loginUrl = normalizeLoginUrl(Optional.ofNullable(pullString(body, "loginUrl"))
+                .orElse(DEFAULT_LOGIN_URL));
 
         requireNonBlank(clientId,     "clientId");
         requireNonBlank(clientSecret, "clientSecret");
@@ -437,25 +457,35 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 "password="      + urlEncode(password)
         );
 
-        var request = java.net.http.HttpRequest.newBuilder()
-                .uri(java.net.URI.create(loginUrl + "/services/oauth2/token"))
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(loginUrl + "/services/oauth2/token"))
+                .timeout(SALESFORCE_AUTH_TIMEOUT)
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(formBody))
+                .POST(HttpRequest.BodyPublishers.ofString(formBody))
                 .build();
 
-        var response = java.net.http.HttpClient.newHttpClient()
-                .send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response;
+        try {
+            response = HttpClient.newBuilder()
+                    .connectTimeout(SALESFORCE_AUTH_TIMEOUT)
+                    .build()
+                    .send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new SalesforceComponentException("Salesforce authentication was interrupted", ex);
+        } catch (IOException ex) {
+            throw new SalesforceComponentException("Salesforce authentication request failed", ex);
+        }
 
         if (response.statusCode() != 200) {
-            throw new IllegalArgumentException(
+            throw new SalesforceRequestException(
                     "Salesforce authentication failed with status " + response.statusCode()
                             + ". Check clientId/clientSecret/username/password/loginUrl.");
         }
 
-        LOG.info("Salesforce connection test passed for username={}", username);
+        LOGGER.info("Salesforce connection test passed for username={}", username);
     }
-    private void getOrCreateSalesforceComponent(
-            String componentName,
+    private String createRequestScopedSalesforceComponent(
             String clientId,
             String clientSecret,
             String username,
@@ -463,73 +493,73 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             String loginUrl,
             CamelContext context) {
 
-        long nowMs = System.currentTimeMillis();
+        String componentName = "sf-" + UUID.randomUUID().toString().replace("-", "");
 
-        synchronized (COMPONENT_CACHE) {
-            CachedSalesforceComponent cached = COMPONENT_CACHE.get(componentName);
+        SalesforceLoginConfig loginConfig = new SalesforceLoginConfig();
+        loginConfig.setClientId(clientId);
+        loginConfig.setClientSecret(clientSecret);
+        loginConfig.setUserName(username);
+        loginConfig.setPassword(password);
+        loginConfig.setLoginUrl(normalizeLoginUrl(loginUrl));
 
-            if (cached != null) {
-                if (!cached.isExpired(nowMs) && cached.isUsable(context, componentName)) {
-                    LOG.debug("Salesforce component cache HIT: {}", componentName);
-                    return;
-                }
+        SalesforceComponent component = new SalesforceComponent(context);
+        component.setLoginConfig(loginConfig);
 
-                LOG.warn("Salesforce component cache entry expired/stopped/missing. Recreating: {}", componentName);
-                COMPONENT_CACHE.remove(componentName);
-                safeRemoveComponent(componentName, context, cached.component);
-            }
+        try {
+            context.addComponent(componentName, component);
+            component.start();
 
-            LOG.info("Creating Salesforce component: {}", componentName);
+            LOGGER.info("Request-scoped Salesforce component started: {}", componentName);
+            return componentName;
 
-            SalesforceLoginConfig loginConfig = new SalesforceLoginConfig();
-            loginConfig.setClientId(clientId);
-            loginConfig.setClientSecret(clientSecret);
-            loginConfig.setUserName(username);
-            loginConfig.setPassword(password);
-            loginConfig.setLoginUrl(
-                    loginUrl != null && !loginUrl.trim().isEmpty()
-                            ? loginUrl.trim()
-                            : "https://login.salesforce.com"
-            );
-
-            SalesforceComponent component = new SalesforceComponent(context);
-            component.setLoginConfig(loginConfig);
-
-            try {
-                context.addComponent(componentName, component);
-                component.start();
-
-                COMPONENT_CACHE.put(componentName, new CachedSalesforceComponent(component, nowMs));
-                LOG.info("Salesforce component registered and started: {}", componentName);
-
-            } catch (Exception ex) {
-                LOG.error("Failed to initialize Salesforce component '{}': {}", componentName, ex.getMessage(), ex);
-                safeRemoveComponent(componentName, context, component);
-                throw new IllegalStateException("Failed to initialize Salesforce component", ex);
-            }
+        } catch (Exception ex) {
+            safeRemoveComponent(componentName, context, component);
+            throw new SalesforceComponentException("Failed to initialize Salesforce component", ex);
         }
     }
 
-    /**
-     * Do not call this method inside active request flow. Use only from a controlled scheduled cleanup
-     * if you later add reference tracking or can guarantee no in-flight request is using the component.
-     */
-    private void cleanupExpiredComponents(CamelContext context, long nowMs) {
-        for (Map.Entry<String, CachedSalesforceComponent> entry : COMPONENT_CACHE.entrySet()) {
-            CachedSalesforceComponent cached = entry.getValue();
-            if (cached != null && cached.isExpired(nowMs) && COMPONENT_CACHE.remove(entry.getKey(), cached)) {
-                safeRemoveComponent(entry.getKey(), context, cached.component);
+    private void cleanupRequestScopedSalesforceComponent(Exchange exchange) {
+        if (exchange == null) {
+            return;
+        }
+
+        String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+        if (componentName == null || componentName.trim().isEmpty()) {
+            componentName = exchange.getMessage().getHeader("salesforceComponentName", String.class);
+        }
+
+        if (componentName == null || componentName.trim().isEmpty()) {
+            return;
+        }
+
+        try {
+            SalesforceComponent component = null;
+            if (exchange.getContext().hasComponent(componentName) != null) {
+                component = exchange.getContext().getComponent(componentName, SalesforceComponent.class);
             }
+
+            safeRemoveComponent(componentName, exchange.getContext(), component);
+            LOGGER.info("Request-scoped Salesforce component cleaned up: {}", componentName);
+
+        } catch (Exception ex) {
+            LOGGER.warn("Failed to cleanup Salesforce component '{}': {}", componentName, ex.getMessage());
+        } finally {
+            exchange.getIn().removeHeader("salesforceComponentName");
+            exchange.getMessage().removeHeader("salesforceComponentName");
         }
     }
 
     private void safeRemoveComponent(String componentName, CamelContext context, SalesforceComponent component) {
+        if (componentName == null || componentName.trim().isEmpty() || context == null) {
+            return;
+        }
+
         try {
             if (component != null && component.isStarted()) {
                 component.stop();
             }
         } catch (Exception stopEx) {
-            LOG.warn("Error stopping Salesforce component '{}': {}", componentName, stopEx.getMessage());
+            LOGGER.warn("Error stopping Salesforce component '{}': {}", componentName, stopEx.getMessage());
         }
 
         try {
@@ -537,34 +567,33 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 context.removeComponent(componentName);
             }
         } catch (Exception removeEx) {
-            LOG.warn("Error removing Salesforce component '{}': {}", componentName, removeEx.getMessage());
+            LOGGER.warn("Error removing Salesforce component '{}': {}", componentName, removeEx.getMessage());
         }
     }
 
-    private void executeSalesforceWithRetry(Exchange exchange) throws Exception {
-        String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+    private void executeSalesforceWithRetry(Exchange exchange) {
         String operation = exchange.getIn().getHeader("sfOperation", String.class);
-
-        requireNonBlank(componentName, "salesforceComponentName");
         requireNonBlank(operation, "sfOperation");
 
-        String endpointUri = buildSalesforceEndpointUri(exchange, componentName, operation);
         Exception firstFailure = null;
 
         for (int attempt = 1; attempt <= 2; attempt++) {
-            ProducerTemplate template = null;
+            String componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
+            requireNonBlank(componentName, "salesforceComponentName");
 
-            try {
-                LOG.info("Executing Salesforce operation='{}', attempt={}", operation, attempt);
+            String endpointUri = buildSalesforceEndpointUri(exchange, componentName, operation);
 
-                template = exchange.getContext().createProducerTemplate();
+            try (ProducerTemplate template = exchange.getContext().createProducerTemplate()) {
+                LOGGER.info("Executing Salesforce operation='{}', attempt={}", operation, attempt);
+
                 Exchange response = template.request(endpointUri, request -> {
                     request.getIn().setHeaders(new HashMap<>(exchange.getIn().getHeaders()));
                     request.getIn().setBody(exchange.getIn().getBody());
                 });
 
                 if (response.getException() != null) {
-                    throw response.getException();
+                    throw new SalesforceComponentException("Salesforce endpoint returned an exception",
+                            response.getException());
                 }
 
                 exchange.getMessage().setHeaders(new HashMap<>(exchange.getIn().getHeaders()));
@@ -575,31 +604,28 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 firstFailure = ex;
 
                 if (attempt == 1 && isStoppedSalesforceClientError(ex)) {
-                    LOG.warn("Detected stopped Salesforce client for component '{}'. Recreating and retrying once.",
-                            componentName);
+                    LOGGER.warn("Stopped Salesforce client detected. Recreating request-scoped component and retrying once.");
 
-                    removeBrokenSalesforceComponent(componentName, exchange.getContext());
-                    recreateSalesforceComponentFromExchange(exchange);
+                    cleanupRequestScopedSalesforceComponent(exchange);
 
-                    componentName = exchange.getIn().getHeader("salesforceComponentName", String.class);
-                    endpointUri = buildSalesforceEndpointUri(exchange, componentName, operation);
+                    String newComponentName = createRequestScopedSalesforceComponent(
+                            exchange.getIn().getHeader("sfInternalClientId", String.class),
+                            exchange.getIn().getHeader("sfInternalClientSecret", String.class),
+                            exchange.getIn().getHeader("sfInternalUsername", String.class),
+                            exchange.getIn().getHeader("sfInternalPassword", String.class),
+                            exchange.getIn().getHeader("sfInternalLoginUrl", String.class),
+                            exchange.getContext()
+                    );
+
+                    exchange.getIn().setHeader("salesforceComponentName", newComponentName);
                     continue;
                 }
 
-                throw ex;
-
-            } finally {
-                if (template != null) {
-                    try {
-                        template.stop();
-                    } catch (Exception stopEx) {
-                        LOG.warn("Error stopping ProducerTemplate: {}", stopEx.getMessage());
-                    }
-                }
+                throw new SalesforceComponentException("Salesforce operation failed", ex);
             }
         }
 
-        throw firstFailure;
+        throw new SalesforceComponentException("Salesforce operation failed", firstFailure);
     }
 
     private String buildSalesforceEndpointUri(Exchange exchange, String componentName, String operation) {
@@ -645,39 +671,8 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                         + "&rawPayload=true";
 
             default:
-                throw new IllegalArgumentException("Unknown Salesforce operation: " + operation);
+                throw new SalesforceRequestException("Unknown Salesforce operation: " + operation);
         }
-    }
-
-    private void recreateSalesforceComponentFromExchange(Exchange exchange) {
-        String clientId = exchange.getIn().getHeader("sfInternalClientId", String.class);
-        String clientSecret = exchange.getIn().getHeader("sfInternalClientSecret", String.class);
-        String username = exchange.getIn().getHeader("sfInternalUsername", String.class);
-        String password = exchange.getIn().getHeader("sfInternalPassword", String.class);
-        String loginUrl = exchange.getIn().getHeader("sfInternalLoginUrl", String.class);
-
-        if (loginUrl == null || loginUrl.trim().isEmpty()) {
-            loginUrl = "https://login.salesforce.com";
-        }
-
-        requireNonBlank(clientId, "clientId");
-        requireNonBlank(clientSecret, "clientSecret");
-        requireNonBlank(username, "username");
-        requireNonBlank(password, "password");
-
-        String componentKey = buildComponentKey(clientId, clientSecret, username, password, loginUrl);
-
-        getOrCreateSalesforceComponent(
-                componentKey,
-                clientId,
-                clientSecret,
-                username,
-                password,
-                loginUrl,
-                exchange.getContext()
-        );
-
-        exchange.getIn().setHeader("salesforceComponentName", componentKey);
     }
 
     private boolean isStoppedSalesforceClientError(Throwable throwable) {
@@ -704,39 +699,14 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         return false;
     }
 
-    private void removeBrokenSalesforceComponent(String componentName, CamelContext context) {
-        if (componentName == null || componentName.trim().isEmpty()) {
-            return;
-        }
-
-        synchronized (COMPONENT_CACHE) {
-            CachedSalesforceComponent cached = COMPONENT_CACHE.remove(componentName);
-
-            if (cached != null) {
-                LOG.warn("Removing broken Salesforce component from cache: {}", componentName);
-                safeRemoveComponent(componentName, context, cached.component);
-                return;
-            }
-
-            try {
-                if (context.hasComponent(componentName) != null) {
-                    LOG.warn("Removing broken Salesforce component from Camel context: {}", componentName);
-                    context.removeComponent(componentName);
-                }
-            } catch (Exception ex) {
-                LOG.warn("Error removing broken Salesforce component '{}': {}", componentName, ex.getMessage());
-            }
-        }
-    }
-
     // ════════════════════════════════════════════════════════════════════════
     //  JSON Sanitizer
     // ════════════════════════════════════════════════════════════════════════
-    private void sanitizeJsonBody(Exchange exchange) throws Exception {
+    private void sanitizeJsonBody(Exchange exchange) {
         String raw = exchange.getIn().getBody(String.class);
 
         if (raw == null || raw.isBlank()) {
-            LOG.warn("Sanitizer: received empty body — replacing with {}");
+            LOGGER.warn("Sanitizer: received empty body - replacing with empty JSON object");
             exchange.getIn().setBody("{}");
             return;
         }
@@ -746,20 +716,19 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         working = working.replaceAll(",\\s*}", "}");
         working = working.replaceAll(",\\s*]", "]");
         working = working.replaceAll(",+", ",");
-        working = working.replaceAll("\\{,", "{");
-        working = working.replaceAll(",}", "}");
+        working = working.replace("{,", "{");
+        working = working.replace(",}", "}");
 
         Map<String, Object> parsed;
         try {
-            parsed = objectMapper.readValue(working, new TypeReference<Map<String, Object>>() {});
-        } catch (Exception parseEx) {
-            LOG.warn("Sanitizer: invalid JSON - {}", parseEx.getMessage());
-            throw new IllegalArgumentException("Request body is not valid JSON.");
+            parsed = objectMapper.readValue(working, MAP_TYPE);
+        } catch (JsonProcessingException parseEx) {
+            throw new SalesforceRequestException("Request body is not valid JSON.", parseEx);
         }
 
         Map<String, Object> clean     = deepClean(parsed);
-        String              sanitized = objectMapper.writeValueAsString(clean);
-        LOG.info("Sanitizer: {} keys kept (dropped {} null/empty keys)",
+        String sanitized = writeJson(clean, "Failed to serialize sanitized Salesforce request body");
+        LOGGER.info("Sanitizer: {} keys kept (dropped {} null/empty keys)",
                 clean.size(), parsed.size() - clean.size());
         exchange.getIn().setBody(sanitized);
     }
@@ -770,8 +739,8 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         for (Map.Entry<String, Object> entry : input.entrySet()) {
             Object val = entry.getValue();
             if (val == null) continue;
-            if (val instanceof String) {
-                String s = ((String) val).trim();
+            if (val instanceof String string) {
+                String s = string.trim();
                 if (s.isEmpty() || "null".equalsIgnoreCase(s)) continue;
                 result.put(entry.getKey(), s);
             } else if (val instanceof Map) {
@@ -787,7 +756,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     // ════════════════════════════════════════════════════════════════════════
     //  Body Builder
     // ════════════════════════════════════════════════════════════════════════
-    private void buildBodyFromHeaders(Exchange exchange) throws Exception {
+    private void buildBodyFromHeaders(Exchange exchange) {
         Map<String, Object> body = new LinkedHashMap<>();
 
         body.put("clientId",     requireHeader(exchange, "sf_clientId"));
@@ -809,16 +778,16 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             body.put(headerName, strVal);
         }
 
-        String safeJson = objectMapper.writeValueAsString(body);
+        String safeJson = writeJson(body, "Failed to serialize Salesforce request body from headers");
         exchange.getIn().setBody(safeJson);
-        LOG.debug("buildBodyFromHeaders → built body for operation={} object={}",
+        LOGGER.debug("buildBodyFromHeaders → built body for operation={} object={}",
                 body.get("operation"), body.get("object"));
     }
 
     private String requireHeader(Exchange exchange, String name) {
         Object val = exchange.getIn().getHeader(name);
         if (val == null || val.toString().trim().isEmpty()) {
-            throw new IllegalStateException("Missing required header: " + name);
+            throw new SalesforceRequestException("Missing required header: " + name);
         }
         return val.toString().trim();
     }
@@ -827,11 +796,11 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     //  Core Processor
     // ════════════════════════════════════════════════════════════════════════
     @SuppressWarnings("unchecked")
-    private void processRequest(Exchange exchange) throws Exception {
+    private void processRequest(Exchange exchange) {
 
         Map<String, Object> body = exchange.getIn().getBody(Map.class);
         if (body == null || body.isEmpty()) {
-            throw new IllegalArgumentException("Request body cannot be empty");
+            throw new SalesforceRequestException("Request body cannot be empty");
         }
 
         String clientId     = pullString(body, "clientId");
@@ -856,7 +825,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
         if (!"query".equals(sfOperation)) requireNonBlank(objectType, "object");
 
-        if (loginUrl == null || loginUrl.isEmpty()) loginUrl = "https://login.salesforce.com";
+        loginUrl = normalizeLoginUrl(loginUrl);
 
         exchange.getIn().setHeader("sfInternalClientId", clientId);
         exchange.getIn().setHeader("sfInternalClientSecret", clientSecret);
@@ -865,21 +834,26 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         exchange.getIn().setHeader("sfInternalLoginUrl", loginUrl);
 
         if (objectType != null && !registry.isKnownObject(objectType)) {
-            LOG.warn("SObject '{}' not in registry — field filtering uses generic fallback", objectType);
+            LOGGER.warn("SObject '{}' not in registry — field filtering uses generic fallback", objectType);
         }
 
-        String componentKey = buildComponentKey(clientId, clientSecret, username, password, loginUrl);
-        getOrCreateSalesforceComponent(componentKey, clientId, clientSecret,
-                username, password, loginUrl, exchange.getContext());
-
-        exchange.getIn().setHeader("salesforceComponentName", componentKey);
         exchange.getIn().setHeader("sfOperation", sfOperation);
         exchange.getIn().setHeader("sObjectType", objectType != null ? objectType.trim() : "");
 
-        LOG.info("SF request — operation={} object={}", sfOperation, objectType);
+        LOGGER.info("SF request — operation={} object={}", sfOperation, objectType);
 
         if ("query".equals(sfOperation)) {
             handleQuery(exchange, body, objectType, soql);
+
+            String componentName = createRequestScopedSalesforceComponent(
+                    clientId,
+                    clientSecret,
+                    username,
+                    password,
+                    loginUrl,
+                    exchange.getContext()
+            );
+            exchange.getIn().setHeader("salesforceComponentName", componentName);
             return;
         }
 
@@ -892,7 +866,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         if (isIdRequired(sfOperation)) {
             Object id = payload.remove("Id");
             if (id == null || id.toString().trim().isEmpty()) {
-                throw new IllegalArgumentException(
+                throw new SalesforceRequestException(
                         "Missing 'Id' for operation '" + sfOperation + "'. "
                                 + "Run a query first to find the record Id.");
             }
@@ -903,13 +877,23 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         }
 
         if (payload.isEmpty() && !"delete".equals(sfOperation) && !"get".equals(sfOperation)) {
-            throw new IllegalArgumentException(
+            throw new SalesforceRequestException(
                     "No writable fields found in the request payload for object '" + objectType + "'.");
         }
 
-        LOG.info("SF {} | object={} | fields={} | payloadSize={}",
+        LOGGER.info("SF {} | object={} | fields={} | payloadSize={}",
                 sfOperation, objectType, payload.keySet(), payload.size());
-        exchange.getIn().setBody(objectMapper.writeValueAsString(payload));
+        exchange.getIn().setBody(writeJson(payload, "Failed to serialize Salesforce payload"));
+
+        String componentName = createRequestScopedSalesforceComponent(
+                clientId,
+                clientSecret,
+                username,
+                password,
+                loginUrl,
+                exchange.getContext()
+        );
+        exchange.getIn().setHeader("salesforceComponentName", componentName);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -918,7 +902,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     private void handleQuery(Exchange exchange,
                              Map<String, Object> body,
                              String objectType,
-                             String soql) throws Exception {
+                             String soql) {
         if (soql == null || soql.trim().isEmpty()) {
 
             requireNonBlank(objectType, "object (required for query without soql)");
@@ -930,7 +914,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 String s = v.toString().trim();
                 if (s.isEmpty() || "null".equalsIgnoreCase(s)) continue;
                 if (!registry.isValidField(objectType, e.getKey())) {
-                    LOG.warn("Skipping invalid or unsafe SOQL filter field: {}", e.getKey());
+                    LOGGER.warn("Skipping invalid or unsafe SOQL filter field: {}", e.getKey());
                     continue;
                 }
                 filters.put(e.getKey(), s);
@@ -940,7 +924,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
             if (filters.isEmpty()) {
                 soql = "SELECT " + selectClause + " FROM " + objectType.trim() + " LIMIT " + SOQL_MAX_LIMIT;
-                LOG.info("No filters — fetching all '{}' records (LIMIT 200)", objectType);
+                LOGGER.info("No filters — fetching all '{}' records (LIMIT 200)", objectType);
             } else {
                 StringBuilder where = new StringBuilder();
                 int i = 0;
@@ -952,14 +936,14 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 soql = "SELECT " + selectClause + " FROM " + objectType.trim()
                         + " WHERE " + where
                         + " LIMIT " + SOQL_MAX_LIMIT;
-                LOG.info("Auto-SOQL for '{}' with {} filter(s)", objectType, filters.size());
+                LOGGER.info("Auto-SOQL for '{}' with {} filter(s)", objectType, filters.size());
             }
         } else {
             if (!soql.toUpperCase(Locale.ROOT).contains(" LIMIT ")) {
                 soql = soql.trim() + " LIMIT " + SOQL_MAX_LIMIT;
-                LOG.info("Appended LIMIT {} to raw SOQL", SOQL_MAX_LIMIT);
+                LOGGER.info("Appended LIMIT {} to raw SOQL", SOQL_MAX_LIMIT);
             }
-            LOG.info("Using raw SOQL, length={}", soql.length());
+            LOGGER.info("Using raw SOQL, length={}", soql.length());
         }
 
         String encoded = URLEncoder.encode(soql.trim(), StandardCharsets.UTF_8);
@@ -977,7 +961,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
             if (json.startsWith("{") && !json.startsWith("{\"")) {
                 json = convertJavaMapFormatToJson(json);
-                LOG.info("Converted Java Map format to JSON: {}", json);
+                LOGGER.info("Converted Java Map format to JSON: {}", json);
             }
 
             if (json.startsWith("\"") && json.endsWith("\"") && json.length() > 2) {
@@ -987,12 +971,11 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             }
 
             if (json.isEmpty() || "null".equalsIgnoreCase(json) || !json.startsWith("{")) {
-                LOG.warn("customFields not a valid JSON object after processing: {}", json);
+                LOGGER.warn("customFields not a valid JSON object after processing: {}", json);
                 return;
             }
 
-            Map<String, Object> custom =
-                    objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+            Map<String, Object> custom = objectMapper.readValue(json, MAP_TYPE);
 
             int merged = 0;
             for (Map.Entry<String, Object> e : custom.entrySet()) {
@@ -1001,15 +984,19 @@ public class SalesforceRouteBuilder extends RouteBuilder {
                 String key = e.getKey().trim();
                 if (!key.endsWith("__c")) {
                     key = key + "__c";
-                    LOG.info("Auto-appended __c: {} → {}", e.getKey(), key);
+                    LOGGER.info("Auto-appended __c: {} → {}", e.getKey(), key);
+                }
+                if (!registry.isSafeFieldName(key) || SYSTEM_READ_ONLY_FIELDS.contains(key)) {
+                    LOGGER.warn("Skipping invalid or read-only custom field: {}", key);
+                    continue;
                 }
                 target.put(key, val);
                 merged++;
             }
-            LOG.info("Successfully merged {} custom field(s) into payload", merged);
+            LOGGER.info("Successfully merged {} custom field(s) into payload", merged);
 
         } catch (Exception ex) {
-            LOG.warn("Failed to parse customFields: {}", ex.getMessage());
+            LOGGER.warn("Failed to parse customFields: {}", ex.getMessage());
         }
     }
 
@@ -1034,7 +1021,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             json.append("}");
             return json.toString();
         } catch (Exception e) {
-            LOG.warn("Failed to convert Java Map format '{}': {}", javaMapStr, e.getMessage());
+            LOGGER.warn("Failed to convert Java Map format '{}': {}", javaMapStr, e.getMessage());
             return "{}";
         }
     }
@@ -1049,11 +1036,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
     private void removeSensitiveHeadersFromMessage(org.apache.camel.Message message) {
         if (message == null) return;
 
-        message.removeHeader("sfInternalClientId");
-        message.removeHeader("sfInternalClientSecret");
-        message.removeHeader("sfInternalUsername");
-        message.removeHeader("sfInternalPassword");
-        message.removeHeader("sfInternalLoginUrl");
+        SENSITIVE_INTERNAL_HEADERS.forEach(message::removeHeader);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -1068,7 +1051,7 @@ public class SalesforceRouteBuilder extends RouteBuilder {
 
     private void requireNonBlank(String value, String fieldName) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("Missing required field: '" + fieldName + "'");
+            throw new SalesforceRequestException("Missing required field: '" + fieldName + "'");
         }
     }
 
@@ -1076,12 +1059,11 @@ public class SalesforceRouteBuilder extends RouteBuilder {
         switch (operation.trim().toLowerCase()) {
             case "create": return "create";
             case "update": return "update";
-            case "get":
-            case "read":   return "get";
+            case "get", "read": return "get";
             case "delete": return "delete";
             case "query":  return "query";
             default:
-                throw new IllegalArgumentException(
+                throw new SalesforceRequestException(
                         "Unknown operation '" + operation + "'. "
                                 + "Must be one of: create, update, get, read, delete, query.");
         }
@@ -1101,41 +1083,46 @@ public class SalesforceRouteBuilder extends RouteBuilder {
             body.put("error", error);
             body.put("message", message != null ? message : "Unknown error");
             return objectMapper.writeValueAsString(body);
-        } catch (Exception ignored) {
+        } catch (JsonProcessingException ignored) {
             return "{\"status\":\"error\",\"code\":" + code + ",\"message\":\"Serialization error\"}";
         }
     }
 
-    private String buildComponentKey(String clientId,
-                                     String clientSecret,
-                                     String username,
-                                     String password,
-                                     String loginUrl) {
-        String fingerprint = String.join("|",
-                nullToEmpty(clientId),
-                nullToEmpty(clientSecret),
-                nullToEmpty(username),
-                nullToEmpty(password),
-                nullToEmpty(loginUrl));
-        return "sf-" + sha256(fingerprint);
-    }
-
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value.trim();
-    }
-
-    private String sha256(String value) {
+    private String writeJson(Map<String, Object> body, String failureMessage) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(hash.length * 2);
-            for (byte b : hash) {
-                hex.append(String.format("%02x", b));
-            }
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
+            return objectMapper.writeValueAsString(body);
+        } catch (JsonProcessingException ex) {
+            throw new SalesforceComponentException(failureMessage, ex);
         }
+    }
+
+    private String normalizeLoginUrl(String loginUrl) {
+        String normalized = loginUrl == null || loginUrl.trim().isEmpty()
+                ? DEFAULT_LOGIN_URL
+                : loginUrl.trim();
+
+        URI uri;
+        try {
+            uri = URI.create(normalized);
+        } catch (IllegalArgumentException ex) {
+            throw new SalesforceRequestException("loginUrl is not a valid URI.", ex);
+        }
+
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme)) {
+            throw new SalesforceRequestException("loginUrl must use HTTPS.");
+        }
+
+        if (uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new SalesforceRequestException("loginUrl must include a host.");
+        }
+
+        /*
+         * SalesforceLoginConfig expects the login host/base URL only.
+         * If the caller accidentally sends /services/oauth2/token, strip the path here
+         * so the code does not build /services/oauth2/token/services/oauth2/token.
+         */
+        return URI.create(scheme.toLowerCase(Locale.ROOT) + "://" + uri.getAuthority()).toString();
     }
 
     private String urlEncode(String value) {
