@@ -28,7 +28,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -60,7 +60,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -92,7 +92,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -124,7 +124,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -156,7 +156,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -191,7 +191,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -223,7 +223,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -255,7 +255,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -287,7 +287,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -317,7 +317,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -350,7 +350,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -382,7 +382,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -414,7 +414,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -446,7 +446,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -476,7 +476,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -509,7 +509,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -541,7 +541,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -573,7 +573,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -605,7 +605,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -635,7 +635,7 @@
         - doTry:
             steps:
               - to:
-                  uri: http://localhost:9192/api/Autox/salesforce
+                  uri: http://10.0.0.131:30524/api/Autox/salesforce
                   parameters:
                     bridgeEndpoint: true
               - convertBodyTo:
@@ -668,7 +668,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -700,7 +700,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -732,7 +732,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -764,7 +764,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -794,7 +794,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -827,7 +827,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -859,7 +859,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -891,7 +891,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -923,7 +923,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -953,7 +953,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -986,7 +986,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1018,7 +1018,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1050,7 +1050,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1082,7 +1082,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1112,7 +1112,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   uri: http://10.0.0.131:30524/api/Autox/salesforce
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1150,7 +1150,7 @@
 #         - doTry:
 #             steps:
 #               - to:
-#                   uri: http://localhost:9192/api/Autox/mail
+#                   uri: http://10.0.0.131:30524/api/Autox/mail
 #                   parameters:
 #                     bridgeEndpoint: true
 #               - convertBodyTo:
@@ -1188,7 +1188,7 @@
             constant: POST
 
         - to:
-            uri: http://localhost:9192/api/Autox/servicenow
+            uri: http://10.0.0.131:30524/api/Autox/servicenow
             parameters:
               bridgeEndpoint: true
 
@@ -1219,17 +1219,17 @@
             name: Content-Type
             constant: application/json
 
-        
+
         - setHeader:
-            name: Accept-Encoding       
-            constant: identity   
+            name: Accept-Encoding
+            constant: identity
 
         - setHeader:
             name: CamelHttpMethod
             constant: POST
 
         - to:
-            uri: http://localhost:9192/api/Autox/servicenow
+            uri: http://10.0.0.131:30524/api/Autox/servicenow
             parameters:
               bridgeEndpoint: true
 
@@ -1249,7 +1249,7 @@
         - log:
             message: "SNC → UPDATE request received. Headers: ${headers}"
 
-  
+
         - setBody:
             simple: >
               {"operation":"update","username":"${header.username}","password":"${header.password}","serviceNowUrl":"${header.serviceNowUrl}","object":"${header.object}","sys_id":"${header.sys_id}","short_description":"${header.short_description}","description":"${header.description}","category":"${header.category}","urgency":"${header.urgency}","impact":"${header.impact}","priority":"${header.priority}","state":"${header.state}","assignment_group":"${header.assignment_group}","caller_id":"${header.caller_id}"}
@@ -1260,17 +1260,17 @@
         - setHeader:
             name: Content-Type
             constant: application/json
-        
+
         - setHeader:
             name: Accept-Encoding       # ← ADD THIS
-            constant: identity   
+            constant: identity
 
         - setHeader:
             name: CamelHttpMethod
             constant: POST
 
         - to:
-            uri: http://localhost:9192/api/Autox/splunk
+            uri: http://10.0.0.131:30524/api/Autox/splunk
             parameters:
               bridgeEndpoint: true
 
@@ -1302,8 +1302,8 @@
             constant: application/json
 
         - setHeader:
-            name: Accept-Encoding       
-            constant: identity          
+            name: Accept-Encoding
+            constant: identity
 
 
         - setHeader:
@@ -1311,7 +1311,7 @@
             constant: POST
 
         - to:
-            uri: http://localhost:9192/api/Autox/servicenow
+            uri: http://10.0.0.131:30524/api/Autox/servicenow
             parameters:
               bridgeEndpoint: true
 
@@ -1373,7 +1373,7 @@
             constant: POST
 
         - to:
-            uri: http://localhost:9192/api/Autox/servicenow
+            uri: http://10.0.0.131:30524/api/Autox/servicenow
             parameters:
               bridgeEndpoint: true
 
