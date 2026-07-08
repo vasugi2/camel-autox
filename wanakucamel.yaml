@@ -1,0 +1,1386 @@
+# ══════════════════════════════════════════════════════════════════════════════
+#  SALESFORCE CAMEL ROUTES — one route per object + operation
+#  Object is hardcoded in each route — no ambiguity for the LLM
+#  Credentials are centralized at the top via constants
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── LEAD ──────────────────────────────────────────────────────────────────────
+
+- route:
+    id: salesforce-lead-create
+    from:
+      uri: direct:salesforce-lead-create
+      steps:
+        - log:
+            message: "SF LEAD CREATE → headers=${headers}"
+        - setHeader:
+            name: object
+            constant: Lead
+        - setBody:
+            simple: >
+              {"object":"Lead","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","Company":"${header.Company}","Email":"${header.Email}","Phone":"${header.Phone}","MobilePhone":"${header.MobilePhone}","Title":"${header.Title}","LeadSource":"${header.LeadSource}","Industry":"${header.Industry}","Rating":"${header.Rating}","Status":"${header.Status}","AnnualRevenue":"${header.AnnualRevenue}","NumberOfEmployees":"${header.NumberOfEmployees}","Website":"${header.Website}","Fax":"${header.Fax}","Description":"${header.Description}","Street":"${header.Street}","City":"${header.City}","State":"${header.State}","PostalCode":"${header.PostalCode}","Country":"${header.Country}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF LEAD CREATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"create","object":"Lead","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-lead-query
+    from:
+      uri: direct:salesforce-lead-query
+      steps:
+        - log:
+            message: "SF LEAD QUERY → filters=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Lead","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","Email":"${header.Email}","Phone":"${header.Phone}","Company":"${header.Company}","Status":"${header.Status}","Industry":"${header.Industry}","Rating":"${header.Rating}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF LEAD QUERY → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"query","object":"Lead","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-lead-update
+    from:
+      uri: direct:salesforce-lead-update
+      steps:
+        - log:
+            message: "SF LEAD UPDATE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Lead","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","Company":"${header.Company}","Email":"${header.Email}","Phone":"${header.Phone}","MobilePhone":"${header.MobilePhone}","Title":"${header.Title}","LeadSource":"${header.LeadSource}","Industry":"${header.Industry}","Rating":"${header.Rating}","Status":"${header.Status}","AnnualRevenue":"${header.AnnualRevenue}","NumberOfEmployees":"${header.NumberOfEmployees}","Website":"${header.Website}","Description":"${header.Description}","Street":"${header.Street}","City":"${header.City}","State":"${header.State}","PostalCode":"${header.PostalCode}","Country":"${header.Country}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF LEAD UPDATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"update","object":"Lead","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-lead-read
+    from:
+      uri: direct:salesforce-lead-read
+      steps:
+        - log:
+            message: "SF LEAD READ → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Lead","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF LEAD READ → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"get","object":"Lead","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-lead-delete
+    from:
+      uri: direct:salesforce-lead-delete
+      steps:
+        - log:
+            message: "SF LEAD DELETE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Lead","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF LEAD DELETE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"delete","object":"Lead","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# ── CONTACT ───────────────────────────────────────────────────────────────────
+
+- route:
+    id: salesforce-contact-create
+    from:
+      uri: direct:salesforce-contact-create
+      steps:
+        - log:
+            message: "SF CONTACT CREATE → headers=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Contact","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","AccountId":"${header.AccountId}","Email":"${header.Email}","Phone":"${header.Phone}","MobilePhone":"${header.MobilePhone}","Title":"${header.Title}","Department":"${header.Department}","LeadSource":"${header.LeadSource}","Birthdate":"${header.Birthdate}","Description":"${header.Description}","MailingStreet":"${header.MailingStreet}","MailingCity":"${header.MailingCity}","MailingState":"${header.MailingState}","MailingPostalCode":"${header.MailingPostalCode}","MailingCountry":"${header.MailingCountry}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF CONTACT CREATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"create","object":"Contact","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-contact-query
+    from:
+      uri: direct:salesforce-contact-query
+      steps:
+        - log:
+            message: "SF CONTACT QUERY → filters=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Contact","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","Email":"${header.Email}","Phone":"${header.Phone}","AccountId":"${header.AccountId}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF CONTACT QUERY → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"query","object":"Contact","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-contact-update
+    from:
+      uri: direct:salesforce-contact-update
+      steps:
+        - log:
+            message: "SF CONTACT UPDATE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Contact","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","FirstName":"${header.FirstName}","LastName":"${header.LastName}","AccountId":"${header.AccountId}","Email":"${header.Email}","Phone":"${header.Phone}","MobilePhone":"${header.MobilePhone}","Title":"${header.Title}","Department":"${header.Department}","LeadSource":"${header.LeadSource}","Birthdate":"${header.Birthdate}","Description":"${header.Description}","MailingStreet":"${header.MailingStreet}","MailingCity":"${header.MailingCity}","MailingState":"${header.MailingState}","MailingPostalCode":"${header.MailingPostalCode}","MailingCountry":"${header.MailingCountry}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF CONTACT UPDATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"update","object":"Contact","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-contact-read
+    from:
+      uri: direct:salesforce-contact-read
+      steps:
+        - log:
+            message: "SF CONTACT READ → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Contact","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"get","object":"Contact","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-contact-delete
+    from:
+      uri: direct:salesforce-contact-delete
+      steps:
+        - log:
+            message: "SF CONTACT DELETE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Contact","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"delete","object":"Contact","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# ── ACCOUNT ───────────────────────────────────────────────────────────────────
+
+- route:
+    id: salesforce-account-create
+    from:
+      uri: direct:salesforce-account-create
+      steps:
+        - log:
+            message: "SF ACCOUNT CREATE → headers=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Account","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Name":"${header.Name}","Phone":"${header.Phone}","Fax":"${header.Fax}","Website":"${header.Website}","Industry":"${header.Industry}","Type":"${header.Type}","Rating":"${header.Rating}","AnnualRevenue":"${header.AnnualRevenue}","NumberOfEmployees":"${header.NumberOfEmployees}","Description":"${header.Description}","BillingStreet":"${header.BillingStreet}","BillingCity":"${header.BillingCity}","BillingState":"${header.BillingState}","BillingPostalCode":"${header.BillingPostalCode}","BillingCountry":"${header.BillingCountry}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF ACCOUNT CREATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"create","object":"Account","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-account-query
+    from:
+      uri: direct:salesforce-account-query
+      steps:
+        - log:
+            message: "SF ACCOUNT QUERY → filters=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Account","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","Name":"${header.Name}","Industry":"${header.Industry}","Rating":"${header.Rating}","Type":"${header.Type}","Phone":"${header.Phone}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF ACCOUNT QUERY → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"query","object":"Account","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-account-update
+    from:
+      uri: direct:salesforce-account-update
+      steps:
+        - log:
+            message: "SF ACCOUNT UPDATE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Account","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","Name":"${header.Name}","Phone":"${header.Phone}","Fax":"${header.Fax}","Website":"${header.Website}","Industry":"${header.Industry}","Type":"${header.Type}","Rating":"${header.Rating}","AnnualRevenue":"${header.AnnualRevenue}","NumberOfEmployees":"${header.NumberOfEmployees}","Description":"${header.Description}","BillingStreet":"${header.BillingStreet}","BillingCity":"${header.BillingCity}","BillingState":"${header.BillingState}","BillingPostalCode":"${header.BillingPostalCode}","BillingCountry":"${header.BillingCountry}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF ACCOUNT UPDATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"update","object":"Account","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-account-read
+    from:
+      uri: direct:salesforce-account-read
+      steps:
+        - log:
+            message: "SF ACCOUNT READ → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Account","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"get","object":"Account","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-account-delete
+    from:
+      uri: direct:salesforce-account-delete
+      steps:
+        - log:
+            message: "SF ACCOUNT DELETE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Account","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"delete","object":"Account","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# ── OPPORTUNITY ───────────────────────────────────────────────────────────────
+
+- route:
+    id: salesforce-opportunity-create
+    from:
+      uri: direct:salesforce-opportunity-create
+      steps:
+        - log:
+            message: "SF OPPORTUNITY CREATE → headers=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Opportunity","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Name":"${header.Name}","StageName":"${header.StageName}","CloseDate":"${header.CloseDate}","AccountId":"${header.AccountId}","Amount":"${header.Amount}","LeadSource":"${header.LeadSource}","Type":"${header.Type}","Description":"${header.Description}","customFields":"${header.customFields}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF OPPORTUNITY CREATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"create","object":"Opportunity","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-opportunity-query
+    from:
+      uri: direct:salesforce-opportunity-query
+      steps:
+        - log:
+            message: "SF OPPORTUNITY QUERY → filters=${headers}"
+        - setBody:
+            simple: >
+              {"object":"Opportunity","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","Name":"${header.Name}","StageName":"${header.StageName}","AccountId":"${header.AccountId}","Type":"${header.Type}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF OPPORTUNITY QUERY → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"query","object":"Opportunity","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-opportunity-update
+    from:
+      uri: direct:salesforce-opportunity-update
+      steps:
+        - log:
+            message: "SF OPPORTUNITY UPDATE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Opportunity","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","Name":"${header.Name}","StageName":"${header.StageName}","CloseDate":"${header.CloseDate}","Amount":"${header.Amount}","AccountId":"${header.AccountId}","LeadSource":"${header.LeadSource}","Type":"${header.Type}","Description":"${header.Description}","customFields":${header.customFields}}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+              - log:
+                  message: "SF OPPORTUNITY UPDATE → response: ${body}"
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"update","object":"Opportunity","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-opportunity-read
+    from:
+      uri: direct:salesforce-opportunity-read
+      steps:
+        - log:
+            message: "SF OPPORTUNITY READ → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Opportunity","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"get","object":"Opportunity","id":"${header.Id}","message":"${exception.message}"}'
+
+- route:
+    id: salesforce-opportunity-delete
+    from:
+      uri: direct:salesforce-opportunity-delete
+      steps:
+        - log:
+            message: "SF OPPORTUNITY DELETE → Id=${header.Id}"
+        - setBody:
+            simple: >
+              {"object":"Opportunity","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+        - doTry:
+            steps:
+              - to:
+                  uri: http://localhost:9192/api/Autox/salesforce
+                  parameters:
+                    bridgeEndpoint: true
+              - convertBodyTo:
+                  type: String
+            doCatch:
+              - exception: java.lang.Exception
+                steps:
+                  - setBody:
+                      simple: '{"status":"error","operation":"delete","object":"Opportunity","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# ── CASE ──────────────────────────────────────────────────────────────────────
+
+# - route:
+#     id: salesforce-case-create
+#     from:
+#       uri: direct:salesforce-case-create
+#       steps:
+#         - log:
+#             message: "SF CASE CREATE → headers=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Case","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Subject":"${header.Subject}","Status":"${header.Status}","Priority":"${header.Priority}","Origin":"${header.Origin}","Type":"${header.Type}","AccountId":"${header.AccountId}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CASE CREATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"create","object":"Case","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-case-query
+#     from:
+#       uri: direct:salesforce-case-query
+#       steps:
+#         - log:
+#             message: "SF CASE QUERY → filters=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Case","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","Subject":"${header.Subject}","Status":"${header.Status}","Priority":"${header.Priority}","Origin":"${header.Origin}","Type":"${header.Type}","AccountId":"${header.AccountId}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CASE QUERY → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"query","object":"Case","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-case-update
+#     from:
+#       uri: direct:salesforce-case-update
+#       steps:
+#         - log:
+#             message: "SF CASE UPDATE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Case","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","Subject":"${header.Subject}","Status":"${header.Status}","Priority":"${header.Priority}","Origin":"${header.Origin}","Type":"${header.Type}","AccountId":"${header.AccountId}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CASE UPDATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"update","object":"Case","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-case-read
+#     from:
+#       uri: direct:salesforce-case-read
+#       steps:
+#         - log:
+#             message: "SF CASE READ → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Case","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"get","object":"Case","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-case-delete
+#     from:
+#       uri: direct:salesforce-case-delete
+#       steps:
+#         - log:
+#             message: "SF CASE DELETE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Case","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"delete","object":"Case","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# # ── CAMPAIGN ──────────────────────────────────────────────────────────────────
+
+# - route:
+#     id: salesforce-campaign-create
+#     from:
+#       uri: direct:salesforce-campaign-create
+#       steps:
+#         - log:
+#             message: "SF CAMPAIGN CREATE → headers=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Campaign","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Name":"${header.Name}","Type":"${header.Type}","Status":"${header.Status}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CAMPAIGN CREATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"create","object":"Campaign","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-campaign-query
+#     from:
+#       uri: direct:salesforce-campaign-query
+#       steps:
+#         - log:
+#             message: "SF CAMPAIGN QUERY → filters=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Campaign","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","Name":"${header.Name}","Type":"${header.Type}","Status":"${header.Status}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CAMPAIGN QUERY → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"query","object":"Campaign","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-campaign-update
+#     from:
+#       uri: direct:salesforce-campaign-update
+#       steps:
+#         - log:
+#             message: "SF CAMPAIGN UPDATE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Campaign","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","Name":"${header.Name}","Type":"${header.Type}","Status":"${header.Status}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF CAMPAIGN UPDATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"update","object":"Campaign","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-campaign-read
+#     from:
+#       uri: direct:salesforce-campaign-read
+#       steps:
+#         - log:
+#             message: "SF CAMPAIGN READ → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Campaign","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"get","object":"Campaign","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-campaign-delete
+#     from:
+#       uri: direct:salesforce-campaign-delete
+#       steps:
+#         - log:
+#             message: "SF CAMPAIGN DELETE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Campaign","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"delete","object":"Campaign","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# # ── TASK ──────────────────────────────────────────────────────────────────────
+
+# - route:
+#     id: salesforce-task-create
+#     from:
+#       uri: direct:salesforce-task-create
+#       steps:
+#         - log:
+#             message: "SF TASK CREATE → headers=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Task","operation":"create","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Subject":"${header.Subject}","Priority":"${header.Priority}","Status":"${header.Status}","Type":"${header.Type}","ActivityDate":"${header.ActivityDate}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF TASK CREATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"create","object":"Task","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-task-query
+#     from:
+#       uri: direct:salesforce-task-query
+#       steps:
+#         - log:
+#             message: "SF TASK QUERY → filters=${headers}"
+#         - setBody:
+#             simple: >
+#               {"object":"Task","operation":"query","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","soql":"${header.soql}","Subject":"${header.Subject}","Status":"${header.Status}","Priority":"${header.Priority}","Type":"${header.Type}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF TASK QUERY → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"query","object":"Task","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-task-update
+#     from:
+#       uri: direct:salesforce-task-update
+#       steps:
+#         - log:
+#             message: "SF TASK UPDATE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Task","operation":"update","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}","Subject":"${header.Subject}","Status":"${header.Status}","Priority":"${header.Priority}","Type":"${header.Type}","ActivityDate":"${header.ActivityDate}","Description":"${header.Description}","customFields":"${header.customFields}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: "SF TASK UPDATE → response: ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"update","object":"Task","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-task-read
+#     from:
+#       uri: direct:salesforce-task-read
+#       steps:
+#         - log:
+#             message: "SF TASK READ → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Task","operation":"get","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"get","object":"Task","id":"${header.Id}","message":"${exception.message}"}'
+
+# - route:
+#     id: salesforce-task-delete
+#     from:
+#       uri: direct:salesforce-task-delete
+#       steps:
+#         - log:
+#             message: "SF TASK DELETE → Id=${header.Id}"
+#         - setBody:
+#             simple: >
+#               {"object":"Task","operation":"delete","clientId":"${header.clientId}","clientSecret":"${header.clientSecret}","username":"${header.username}","password":"${header.password}","loginUrl":"${header.loginUrl}","Id":"${header.Id}"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/salesforce
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","operation":"delete","object":"Task","id":"${header.Id}","message":"${exception.message}"}'
+
+
+# - route:
+#     id: mail-send
+#     from:
+#       uri: direct:mail-send
+#       steps:
+#         - log:
+#             message: "Sending mail to=${header.to} subject=${header.subject}"
+#         - setBody:
+#             simple: >
+#               {"host":"smtp.gmail.com","port":"587","protocol":"smtp",
+#                "username":"Vasudins2003@gmail.com","password":"blxooktimlhtfguy",
+#                "from":"Vasudins2003@gmail.com",
+#                "to":"${header.to}",
+#                "subject":"${header.subject}",
+#                "body":"${header.body}",
+#                "contentType":"text/plain",
+#                "priority":"1"}
+#         - setHeader:
+#             name: Content-Type
+#             constant: application/json
+#         - setHeader:
+#             name: CamelHttpMethod
+#             constant: POST
+#         - doTry:
+#             steps:
+#               - to:
+#                   uri: http://localhost:9192/api/Autox/mail
+#                   parameters:
+#                     bridgeEndpoint: true
+#               - convertBodyTo:
+#                   type: String
+#               - log:
+#                   message: " Mail sent → ${body}"
+#             doCatch:
+#               - exception: java.lang.Exception
+#                 steps:
+#                   - setBody:
+#                       simple: '{"status":"error","message":"${exception.message}"}'
+
+- route:
+    id: servicenow-create-record
+    description: Create a ServiceNow record via the ServiceNow REST Table API
+    from:
+      uri: direct:servicenow-create
+      steps:
+        - log:
+            message: "SNC → CREATE request received. Headers: ${headers}"
+
+        - setBody:
+            simple: >
+              {"operation":"create","username":"${header.username}","password":"${header.password}","serviceNowUrl":"${header.serviceNowUrl}","object":"${header.object}","short_description":"${header.short_description}","description":"${header.description}","category":"${header.category}","urgency":"${header.urgency}","impact":"${header.impact}","priority":"${header.priority}","state":"${header.state}","assignment_group":"${header.assignment_group}","caller_id":"${header.caller_id}","opened_by":"${header.opened_by}"}
+
+        - log:
+            message: "SNC → Constructed CREATE body: ${body}"
+
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+
+        - to:
+            uri: http://localhost:9192/api/Autox/servicenow
+            parameters:
+              bridgeEndpoint: true
+
+        - convertBodyTo:
+            type: String
+
+        - log:
+            message: "SNC → ServiceNow CREATE response: ${body}"
+
+
+- route:
+    id: servicenow-read-record
+    description: Read a ServiceNow record by sys_id via the ServiceNow REST Table API
+    from:
+      uri: direct:servicenow-read
+      steps:
+        - log:
+            message: "SNC → READ request received. Headers: ${headers}"
+
+        - setBody:
+            simple: >
+              {"operation":"read","username":"${header.username}","password":"${header.password}","serviceNowUrl":"${header.serviceNowUrl}","object":"${header.object}","sys_id":"${header.sys_id}"}
+
+        - log:
+            message: "SNC → Constructed READ body: ${body}"
+
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+
+        
+        - setHeader:
+            name: Accept-Encoding       
+            constant: identity   
+
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+
+        - to:
+            uri: http://localhost:9192/api/Autox/servicenow
+            parameters:
+              bridgeEndpoint: true
+
+        - convertBodyTo:
+            type: String
+
+        - log:
+            message: "SNC → ServiceNow READ response: ${body}"
+
+
+- route:
+    id: servicenow-update-record
+    description: Update a ServiceNow record by sys_id via the ServiceNow REST Table API
+    from:
+      uri: direct:servicenow-update
+      steps:
+        - log:
+            message: "SNC → UPDATE request received. Headers: ${headers}"
+
+  
+        - setBody:
+            simple: >
+              {"operation":"update","username":"${header.username}","password":"${header.password}","serviceNowUrl":"${header.serviceNowUrl}","object":"${header.object}","sys_id":"${header.sys_id}","short_description":"${header.short_description}","description":"${header.description}","category":"${header.category}","urgency":"${header.urgency}","impact":"${header.impact}","priority":"${header.priority}","state":"${header.state}","assignment_group":"${header.assignment_group}","caller_id":"${header.caller_id}"}
+
+        - log:
+            message: "SNC → Constructed UPDATE body: ${body}"
+
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        
+        - setHeader:
+            name: Accept-Encoding       # ← ADD THIS
+            constant: identity   
+
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+
+        - to:
+            uri: http://localhost:9192/api/Autox/splunk
+            parameters:
+              bridgeEndpoint: true
+
+        - convertBodyTo:
+            type: String
+
+        - log:
+            message: "SNC → ServiceNow UPDATE response: ${body}"
+
+
+- route:
+    id: servicenow-delete-record
+    description: Delete a ServiceNow record by sys_id via the ServiceNow REST Table API
+    from:
+      uri: direct:servicenow-delete
+      steps:
+        - log:
+            message: "SNC → DELETE request received. Headers: ${headers}"
+
+        - setBody:
+            simple: >
+              {"operation":"delete","username":"${header.username}","password":"${header.password}","serviceNowUrl":"${header.serviceNowUrl}","object":"${header.object}","sys_id":"${header.sys_id}"}
+
+        - log:
+            message: "SNC → Constructed DELETE body: ${body}"
+
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+
+        - setHeader:
+            name: Accept-Encoding       
+            constant: identity          
+
+
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+
+        - to:
+            uri: http://localhost:9192/api/Autox/servicenow
+            parameters:
+              bridgeEndpoint: true
+
+        - convertBodyTo:
+            type: String
+
+        - log:
+            message: "SNC → ServiceNow DELETE response: ${body}"
+
+- route:
+    id: servicenow-query-record
+    description: >
+      Query/search ServiceNow records by one or more filter fields.
+      Supports filtering by short_description (CONTAINS), caller_id, state,
+      urgency, priority, category, assignment_group, number, and more.
+      If no filters are provided, returns all records up to the limit.
+    from:
+      uri: direct:servicenow-query
+      steps:
+        - log:
+            message: "SNC → QUERY request received. object=${header.object} | filters=${headers}"
+
+        - setBody:
+            simple: >
+              {
+                "operation":"query",
+                "username":"${header.username}",
+                "password":"${header.password}",
+                "serviceNowUrl":"${header.serviceNowUrl}",
+                "object":"${header.object}",
+                "short_description":"${header.short_description}",
+                "caller_id":"${header.caller_id}",
+                "state":"${header.state}",
+                "urgency":"${header.urgency}",
+                "impact":"${header.impact}",
+                "priority":"${header.priority}",
+                "category":"${header.category}",
+                "assignment_group":"${header.assignment_group}",
+                "number":"${header.number}",
+                "opened_by":"${header.opened_by}",
+                "subcategory":"${header.subcategory}",
+                "contact_type":"${header.contact_type}",
+                "limit":"${header.limit}"
+              }
+
+        - log:
+            message: "SNC → Constructed QUERY body: ${body}"
+
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+
+        - setHeader:
+            name: Accept-Encoding
+            constant: identity
+
+        - setHeader:
+            name: CamelHttpMethod
+            constant: POST
+
+        - to:
+            uri: http://localhost:9192/api/Autox/servicenow
+            parameters:
+              bridgeEndpoint: true
+
+        - convertBodyTo:
+            type: String
+
+        - log:
+            message: "SNC → ServiceNow QUERY response: ${body}"
+
+                    

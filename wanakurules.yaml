@@ -1,0 +1,2983 @@
+mcp:
+  tools:
+
+    # ══════════════════════════════════════════════════════════════════════════
+    #  LEAD
+    # ══════════════════════════════════════════════════════════════════════════
+
+    - salesforce-lead-create:
+        namespace: public
+        route:
+          id: "salesforce-lead-create"
+        description: >
+          Create a new Lead in Salesforce.
+          Required: LastName, Company.
+          Do NOT use for Contact, Account, or Opportunity — use the dedicated tools for those.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: lastName
+            type: string
+            description: "Lead's last name. Required."
+            required: true
+            mapping:
+              type: header
+              name: LastName
+          - name: company
+            type: string
+            description: "Company name. Required."
+            required: true
+            mapping:
+              type: header
+              name: Company
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: mobilePhone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MobilePhone
+          - name: title
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Title
+          - name: leadSource
+            type: string
+            description: "e.g. Web, LinkedIn, Cold Call"
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: rating
+            type: string
+            description: "Hot, Warm, or Cold"
+            required: false
+            mapping:
+              type: header
+              name: Rating
+          - name: status
+            type: string
+            description: "e.g. Open, Working, Closed"
+            required: false
+            mapping:
+              type: header
+              name: Status
+          - name: annualRevenue
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AnnualRevenue
+          - name: numberOfEmployees
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: NumberOfEmployees
+          - name: website
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Website
+          - name: fax
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Fax
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: street
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Street
+          - name: city
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: City
+          - name: state
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: State
+          - name: postalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: PostalCode
+          - name: country
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Country
+          - name: customFields
+            type: string
+            description: "JSON string for custom fields. e.g. {\"Custom__c\": \"value\"}"
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-lead-query:
+        namespace: public
+        route:
+          id: "salesforce-lead-query"
+        description: >
+          Search or list Lead records in Salesforce.
+          Use this FIRST when you need a Lead's Id before update/read/delete.
+          You can filter by any combination of the fields below.
+          Omit all filters to return all Leads (up to 200).
+          For complex queries use the soql field with a full SOQL string.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password        
+          - name: soql
+            type: string
+            description: "Full SOQL query. e.g. SELECT Id, Name FROM Lead WHERE Email = 'a@b.com'"
+            required: false
+            mapping:
+              type: header
+              name: soql
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: lastName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LastName
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: company
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Company
+          - name: status
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Status
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: rating
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Rating
+
+    - salesforce-lead-update:
+        namespace: public
+        route:
+          id: "salesforce-lead-update"
+        description: >
+          Update an existing Lead record in Salesforce.
+          Required: Id.
+          If Id is not known, call salesforce-lead-query first to find it — never ask the user for the Id.
+          Only include fields that need to be changed.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Lead record Id. Required. Resolve via salesforce-lead-query if unknown."
+            required: true
+            mapping:
+              type: header
+              name: Id
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: lastName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LastName
+          - name: company
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Company
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: mobilePhone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MobilePhone
+          - name: title
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Title
+          - name: leadSource
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: rating
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Rating
+          - name: status
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Status
+          - name: annualRevenue
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AnnualRevenue
+          - name: numberOfEmployees
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: NumberOfEmployees
+          - name: website
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Website
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: street
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Street
+          - name: city
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: City
+          - name: state
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: State
+          - name: postalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: PostalCode
+          - name: country
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Country
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-lead-read:
+        namespace: public
+        route:
+          id: "salesforce-lead-read"
+        description: >
+          Get full details of a single Lead record by Id.
+          If Id is not known, call salesforce-lead-query first — never ask the user for the Id.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Lead record Id. Required. Resolve via salesforce-lead-query if unknown."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+    - salesforce-lead-delete:
+        namespace: public
+        route:
+          id: "salesforce-lead-delete"
+        description: >
+          Permanently delete a Lead record from Salesforce. This cannot be undone.
+          If Id is not known, call salesforce-lead-query first — never ask the user for the Id.
+          Always show the user the Lead name and Id and ask for confirmation before calling this tool.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Lead record Id. Required. Resolve via salesforce-lead-query if unknown."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    #  CONTACT
+    # ══════════════════════════════════════════════════════════════════════════
+
+    - salesforce-contact-create:
+        namespace: public
+        route:
+          id: "salesforce-contact-create"
+        description: >
+          Create a new Contact in Salesforce.
+          Required: LastName.
+          Use MailingStreet/City/State/PostalCode/Country for address — NOT Street/City/State.
+          Do NOT use for Lead or Account — use their dedicated tools.
+        properties:
+
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+
+          - name: lastName
+            type: string
+            description: "Contact's last name. Required."
+            required: true
+            mapping:
+              type: header
+              name: LastName
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: accountId
+            type: string
+            description: "Id of the parent Account to link this Contact to."
+            required: false
+            mapping:
+              type: header
+              name: AccountId
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: mobilePhone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MobilePhone
+          - name: title
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Title
+          - name: department
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Department
+          - name: leadSource
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: birthdate
+            type: string
+            description: "YYYY-MM-DD format."
+            required: false
+            mapping:
+              type: header
+              name: Birthdate
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: mailingStreet
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingStreet
+          - name: mailingCity
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingCity
+          - name: mailingState
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingState
+          - name: mailingPostalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingPostalCode
+          - name: mailingCountry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingCountry
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-contact-query:
+        namespace: public
+        route:
+          id: "salesforce-contact-query"
+        description: >
+          Search or list Contact records in Salesforce.
+          Use this FIRST when you need a Contact's Id before update/read/delete.
+          Omit all filters to return all Contacts (up to 200).
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: soql
+            type: string
+            description: "Full SOQL query for advanced filtering."
+            required: false
+            mapping:
+              type: header
+              name: soql
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: lastName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LastName
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: accountId
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AccountId
+
+    - salesforce-contact-update:
+        namespace: public
+        route:
+          id: "salesforce-contact-update"
+        description: >
+          Update an existing Contact in Salesforce.
+          Required: Id.
+          If Id is not known, call salesforce-contact-query first — never ask the user for the Id.
+          Only include fields that need to be changed.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Contact record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+          - name: firstName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: FirstName
+          - name: lastName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LastName
+          - name: accountId
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AccountId
+          - name: email
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Email
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: mobilePhone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MobilePhone
+          - name: title
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Title
+          - name: department
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Department
+          - name: leadSource
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: birthdate
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Birthdate
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: mailingStreet
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingStreet
+          - name: mailingCity
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingCity
+          - name: mailingState
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingState
+          - name: mailingPostalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingPostalCode
+          - name: mailingCountry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: MailingCountry
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-contact-read:
+        namespace: public
+        route:
+          id: "salesforce-contact-read"
+        description: >
+          Get full details of a single Contact record by Id.
+          If Id is not known, call salesforce-contact-query first — never ask the user for the Id.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Contact record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+    - salesforce-contact-delete:
+        namespace: public
+        route:
+          id: "salesforce-contact-delete"
+        description: >
+          Permanently delete a Contact from Salesforce. This cannot be undone.
+          If Id is not known, call salesforce-contact-query first — never ask the user for the Id.
+          Always confirm with the user before calling this tool.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Contact record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    #  ACCOUNT
+    # ══════════════════════════════════════════════════════════════════════════
+
+    - salesforce-account-create:
+        namespace: public
+        route:
+          id: "salesforce-account-create"
+        description: >
+          Create a new Account in Salesforce.
+          Required: Name.
+          Use BillingStreet/City/State/PostalCode/Country for address.
+          Do NOT use for Lead or Contact.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: name
+            type: string
+            description: "Account name. Required."
+            required: true
+            mapping:
+              type: header
+              name: Name
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: fax
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Fax
+          - name: website
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Website
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: type
+            type: string
+            description: "e.g. Customer, Partner, Prospect"
+            required: false
+            mapping:
+              type: header
+              name: Type
+          - name: rating
+            type: string
+            description: "Hot, Warm, or Cold"
+            required: false
+            mapping:
+              type: header
+              name: Rating
+          - name: annualRevenue
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AnnualRevenue
+          - name: numberOfEmployees
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: NumberOfEmployees
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: billingStreet
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingStreet
+          - name: billingCity
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingCity
+          - name: billingState
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingState
+          - name: billingPostalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingPostalCode
+          - name: billingCountry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingCountry
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-account-query:
+        namespace: public
+        route:
+          id: "salesforce-account-query"
+        description: >
+          Search or list Account records in Salesforce.
+          Use this FIRST when you need an Account's Id before update/read/delete.
+          Omit all filters to return all Accounts (up to 200).
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+
+          - name: soql
+            type: string
+            description: "Full SOQL query for advanced filtering."
+            required: false
+            mapping:
+              type: header
+              name: soql
+          - name: name
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Name
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: rating
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Rating
+          - name: type
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Type
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+
+    - salesforce-account-update:
+        namespace: public
+        route:
+          id: "salesforce-account-update"
+        description: >
+          Update an existing Account in Salesforce.
+          Required: Id.
+          If Id is not known, call salesforce-account-query first — never ask the user for the Id.
+          Only include fields that need to be changed.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Account record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+          - name: name
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Name
+          - name: phone
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Phone
+          - name: fax
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Fax
+          - name: website
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Website
+          - name: industry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Industry
+          - name: type
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Type
+          - name: rating
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Rating
+          - name: annualRevenue
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AnnualRevenue
+          - name: numberOfEmployees
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: NumberOfEmployees
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: billingStreet
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingStreet
+          - name: billingCity
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingCity
+          - name: billingState
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingState
+          - name: billingPostalCode
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingPostalCode
+          - name: billingCountry
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: BillingCountry
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-account-read:
+        namespace: public
+        route:
+          id: "salesforce-account-read"
+        description: >
+          Get full details of a single Account record by Id.
+          If Id is not known, call salesforce-account-query first — never ask the user for the Id.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Account record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+    - salesforce-account-delete:
+        namespace: public
+        route:
+          id: "salesforce-account-delete"
+        description: >
+          Permanently delete an Account from Salesforce. This cannot be undone.
+          If Id is not known, call salesforce-account-query first — never ask the user for the Id.
+          Always confirm with the user before calling this tool.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Account record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    #  OPPORTUNITY
+    # ══════════════════════════════════════════════════════════════════════════
+
+    - salesforce-opportunity-create:
+        namespace: public
+        route:
+          id: "salesforce-opportunity-create"
+        description: >
+          Create a new Opportunity in Salesforce.
+          Required: Name, StageName, CloseDate, AccountId.
+          CloseDate must be in YYYY-MM-DD format.
+          StageName examples: Prospecting, Qualification, Proposal, Negotiation, Closed Won, Closed Lost.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: name
+            type: string
+            description: "Opportunity name. Required."
+            required: true
+            mapping:
+              type: header
+              name: Name
+          - name: stageName
+            type: string
+            description: "Pipeline stage. Required. e.g. Prospecting, Closed Won"
+            required: true
+            mapping:
+              type: header
+              name: StageName
+          - name: closeDate
+            type: string
+            description: "Expected close date in YYYY-MM-DD. Required."
+            required: true
+            mapping:
+              type: header
+              name: CloseDate
+          - name: accountId
+            type: string
+            description: "Parent Account Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: AccountId
+          - name: amount
+            type: string
+            description: "Deal value in numbers."
+            required: false
+            mapping:
+              type: header
+              name: Amount
+          - name: leadSource
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: type
+            type: string
+            description: "e.g. New Business, Existing Business"
+            required: false
+            mapping:
+              type: header
+              name: Type
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-opportunity-query:
+        namespace: public
+        route:
+          id: "salesforce-opportunity-query"
+        description: >
+          Search or list Opportunity records in Salesforce.
+          Use this FIRST when you need an Opportunity's Id before update/read/delete.
+          Omit all filters to return all Opportunities.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: soql
+            type: string
+            description: "Full SOQL query for advanced filtering."
+            required: false
+            mapping:
+              type: header
+              name: soql
+          - name: name
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Name
+          - name: stageName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: StageName
+          - name: accountId
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AccountId
+          - name: type
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Type
+
+    - salesforce-opportunity-update:
+        namespace: public
+        route:
+          id: "salesforce-opportunity-update"
+        description: >
+          Update an existing Opportunity in Salesforce.
+          Required: Id.
+          If Id is not known, call salesforce-opportunity-query first — never ask the user for the Id.
+          Only include fields that need to be changed.
+          Update the field based on the prompt provided by the user For Example Update the risk to high.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Opportunity record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+          - name: name
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Name
+          - name: stageName
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: StageName
+          - name: closeDate
+            type: string
+            description: "YYYY-MM-DD format."
+            required: false
+            mapping:
+              type: header
+              name: CloseDate
+          - name: amount
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Amount
+          - name: accountId
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: AccountId
+          - name: leadSource
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: LeadSource
+          - name: type
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Type
+          - name: description
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: Description
+          - name: customFields
+            type: string
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+    - salesforce-opportunity-read:
+        namespace: public
+        route:
+          id: "salesforce-opportunity-read"
+        description: >
+          Get full details of a single Opportunity record by Id.
+          If Id is not known, call salesforce-opportunity-query first — never ask the user for the Id.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Opportunity record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+    - salesforce-opportunity-delete:
+        namespace: public
+        route:
+          id: "salesforce-opportunity-delete"
+        description: >
+          Permanently delete an Opportunity from Salesforce. This cannot be undone.
+          If Id is not known, call salesforce-opportunity-query first — never ask the user for the Id.
+          Always confirm with the user before calling this tool.
+        properties:
+          - name: clientId
+            type: string
+            description: Salesforce connected app client ID
+            required: true
+            mapping:
+              type: header
+              name: clientId
+
+          - name: clientSecret
+            type: string
+            description: Salesforce connected app client secret
+            required: true
+            mapping:
+              type: header
+              name: clientSecret
+
+          - name: username
+            type: string
+            description: Salesforce username
+            required: true
+            mapping:
+              type: header
+              name: username
+
+          - name: password
+            type: string
+            description: Salesforce password with security token
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: id
+            type: string
+            description: "Salesforce Opportunity record Id. Required."
+            required: true
+            mapping:
+              type: header
+              name: Id
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    #  CASE
+    # ══════════════════════════════════════════════════════════════════════════
+
+    # - salesforce-case-create:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-case-create"
+    #     description: >
+    #       Create a new Case (support ticket) in Salesforce.
+    #       Required: Subject.
+    #     properties:
+    #       - name: Subject
+    #         type: string
+    #         description: "Case subject/title. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Status
+    #         type: string
+    #         description: "e.g. New, In Progress, Closed"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Priority
+    #         type: string
+    #         description: "High, Medium, or Low"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Origin
+    #         type: string
+    #         description: "e.g. Email, Phone, Web"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Origin
+    #       - name: Type
+    #         type: string
+    #         description: "e.g. Problem, Question, Feature Request"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: AccountId
+    #         type: string
+    #         description: "Id of related Account."
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: AccountId
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-case-query:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-case-query"
+    #     description: >
+    #       Search or list Case records in Salesforce.
+    #       Use this FIRST when you need a Case's Id before update/read/delete.
+    #       Omit all filters to return all Cases (up to 200).
+    #     properties:
+    #       - name: soql
+    #         type: string
+    #         description: "Full SOQL query for advanced filtering."
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: soql
+    #       - name: Subject
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Priority
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Origin
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Origin
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: AccountId
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: AccountId
+
+    # - salesforce-case-update:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-case-update"
+    #     description: >
+    #       Update an existing Case in Salesforce.
+    #       Required: Id.
+    #       If Id is not known, call salesforce-case-query first — never ask the user for the Id.
+    #       Only include fields that need to be changed.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Case record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+    #       - name: Subject
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Priority
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Origin
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Origin
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: AccountId
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: AccountId
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-case-read:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-case-read"
+    #     description: >
+    #       Get full details of a single Case record by Id.
+    #       If Id is not known, call salesforce-case-query first — never ask the user for the Id.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Case record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+    # - salesforce-case-delete:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-case-delete"
+    #     description: >
+    #       Permanently delete a Case from Salesforce. This cannot be undone.
+    #       If Id is not known, call salesforce-case-query first — never ask the user for the Id.
+    #       Always confirm with the user before calling this tool.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Case record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+
+    # # ══════════════════════════════════════════════════════════════════════════
+    # #  CAMPAIGN
+    # # ══════════════════════════════════════════════════════════════════════════
+
+    # - salesforce-campaign-create:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-campaign-create"
+    #     description: >
+    #       Create a new Campaign in Salesforce.
+    #       Required: Name.
+    #     properties:
+    #       - name: Name
+    #         type: string
+    #         description: "Campaign name. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Name
+    #       - name: Type
+    #         type: string
+    #         description: "e.g. Email, Webinar, Conference"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: Status
+    #         type: string
+    #         description: "e.g. Planning, Active, Completed"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-campaign-query:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-campaign-query"
+    #     description: >
+    #       Search or list Campaign records in Salesforce.
+    #       Use this FIRST when you need a Campaign's Id before update/read/delete.
+    #       Omit all filters to return all Campaigns (up to 200).
+    #     properties:
+    #       - name: soql
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: soql
+    #       - name: Name
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Name
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+
+    # - salesforce-campaign-update:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-campaign-update"
+    #     description: >
+    #       Update an existing Campaign in Salesforce.
+    #       Required: Id.
+    #       If Id is not known, call salesforce-campaign-query first — never ask the user for the Id.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Campaign record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+    #       - name: Name
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Name
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-campaign-read:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-campaign-read"
+    #     description: >
+    #       Get full details of a single Campaign record by Id.
+    #       If Id is not known, call salesforce-campaign-query first — never ask the user for the Id.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Campaign record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+    # - salesforce-campaign-delete:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-campaign-delete"
+    #     description: >
+    #       Permanently delete a Campaign from Salesforce. This cannot be undone.
+    #       If Id is not known, call salesforce-campaign-query first — never ask the user for the Id.
+    #       Always confirm with the user before calling this tool.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Campaign record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+
+    # # ══════════════════════════════════════════════════════════════════════════
+    # #  TASK
+    # # ══════════════════════════════════════════════════════════════════════════
+
+    # - salesforce-task-create:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-task-create"
+    #     description: >
+    #       Create a new Task (activity/to-do) in Salesforce.
+    #       Required: Subject, Priority.
+    #     properties:
+    #       - name: Subject
+    #         type: string
+    #         description: "Task subject. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Priority
+    #         type: string
+    #         description: "High, Medium, or Low. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Status
+    #         type: string
+    #         description: "e.g. Not Started, In Progress, Completed"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Type
+    #         type: string
+    #         description: "e.g. Call, Email, Meeting"
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: ActivityDate
+    #         type: string
+    #         description: "Due date in YYYY-MM-DD format."
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: ActivityDate
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-task-query:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-task-query"
+    #     description: >
+    #       Search or list Task records in Salesforce.
+    #       Use this FIRST when you need a Task's Id before update/read/delete.
+    #       Omit all filters to return all Tasks (up to 200).
+    #     properties:
+    #       - name: soql
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: soql
+    #       - name: Subject
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Priority
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+
+    # - salesforce-task-update:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-task-update"
+    #     description: >
+    #       Update an existing Task in Salesforce.
+    #       Required: Id.
+    #       If Id is not known, call salesforce-task-query first — never ask the user for the Id.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Task record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+    #       - name: Subject
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Subject
+    #       - name: Status
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Status
+    #       - name: Priority
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Priority
+    #       - name: Type
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Type
+    #       - name: ActivityDate
+    #         type: string
+    #         description: "YYYY-MM-DD format."
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: ActivityDate
+    #       - name: Description
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: Description
+    #       - name: customFields
+    #         type: string
+    #         required: false
+    #         mapping:
+    #           type: header
+    #           name: customFields
+
+    # - salesforce-task-read:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-task-read"
+    #     description: >
+    #       Get full details of a single Task record by Id.
+    #       If Id is not known, call salesforce-task-query first — never ask the user for the Id.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Task record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+    # - salesforce-task-delete:
+    #     namespace: public
+    #     route:
+    #       id: "salesforce-task-delete"
+    #     description: >
+    #       Permanently delete a Task from Salesforce. This cannot be undone.
+    #       If Id is not known, call salesforce-task-query first — never ask the user for the Id.
+    #       Always confirm with the user before calling this tool.
+    #     properties:
+    #       - name: Id
+    #         type: string
+    #         description: "Salesforce Task record Id. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: Id
+
+    # - mail-send:
+    #     namespace: public
+    #     route:
+    #       id: "mail-send"
+    #     description: >
+    #       Send an email notification to any recipient.
+    #       Use this to notify sales owners, managers, or stakeholders
+    #       about deal risks, incidents, or status updates.
+    #       Required: to, subject, body.
+    #       IMPORTANT: The 'body' field must be a single line string.
+    #       Do NOT use real newlines in the body — use \n instead.
+    #       Example body: "Dear Owner,\n\nThe opportunity ABC Corp is at risk.\n\nRegards,\nAgent"
+    #     properties:
+    #       - name: to
+    #         type: string
+    #         description: "Recipient email address. Required. e.g. owner@company.com"
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: to
+    #       - name: subject
+    #         type: string
+    #         description: "Short descriptive subject line. Required."
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: subject
+    #       - name: body
+    #         type: string
+    #         description: >
+    #           Full email body. Required.
+    #           MUST be a single line — use \n for line breaks, NOT real newlines.
+    #           Example: "Dear Owner,\n\nOpportunity ABC Corp marked High Risk.\n\nRegards"
+    #         required: true
+    #         mapping:
+    #           type: header
+    #           name: body
+    
+    - servicenow-create-record:
+        namespace: public
+        route:
+          id: "servicenow-create-record"
+        description: >
+          Create a new ServiceNow record (Incident, Change Request, Problem, Task, etc.).
+          All data fields are OPTIONAL - only include what the user provides.
+          For custom fields not in the standard list, pass them in customFields as a JSON string.
+          IMPORTANT: If user says 'create incident' without specifying object, default object to 'incident'.
+        properties:
+          - name: username
+            type: string
+            description: "ServiceNow username - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: username
+          - name: password
+            type: string
+            description: "ServiceNow password - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: serviceNowUrl
+            type: string
+            description: "ServiceNow instance URL e.g. https://yourinstance.service-now.com - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: serviceNowUrl
+          - name: object
+            type: string
+            description: "ServiceNow table name e.g. incident, change_request, problem, sc_task, sys_user. Default: incident"
+            required: true
+            mapping:
+              type: header
+              name: object
+          - name: short_description
+            type: string
+            description: "Short description / title of the record. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: short_description
+          - name: description
+            type: string
+            description: "Detailed description. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: description
+          - name: category
+            type: string
+            description: "Category of the record e.g. software, hardware, network. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: category
+          - name: urgency
+            type: string
+            description: "Urgency level: 1=High, 2=Medium, 3=Low. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: urgency
+          - name: impact
+            type: string
+            description: "Impact level: 1=High, 2=Medium, 3=Low. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: impact
+          - name: priority
+            type: string
+            description: "Priority: 1=Critical, 2=High, 3=Moderate, 4=Low, 5=Planning. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: priority
+          - name: state
+            type: string
+            description: "State: 1=New, 2=In Progress, 3=On Hold, 6=Resolved, 7=Closed. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: state
+          - name: assignment_group
+            type: string
+            description: "Assignment group name or sys_id. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: assignment_group
+          - name: caller_id
+            type: string
+            description: "Caller username or sys_id. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: caller_id
+          - name: opened_by
+            type: string
+            description: "Opened by username or sys_id. OPTIONAL."
+            required: false
+            mapping:
+              type: header
+              name: opened_by
+          - name: customFields
+            type: string
+            description: >
+              OPTIONAL - A JSON string for any custom ServiceNow fields not listed above.
+              Only include fields the user explicitly wants to update.
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+
+    - servicenow-read-record:
+        namespace: public
+        route:
+          id: "servicenow-read-record"
+        description: >
+          Read/retrieve an existing ServiceNow record by its sys_id.
+          object defaults to 'incident' if not provided.
+        properties:
+          - name: username
+            type: string
+            description: "ServiceNow username - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: username
+          - name: password
+            type: string
+            description: "ServiceNow password - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: serviceNowUrl
+            type: string
+            description: "ServiceNow instance URL e.g. https://yourinstance.service-now.com - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: serviceNowUrl
+          - name: object
+            type: string
+            description: "ServiceNow table name e.g. incident, change_request, problem. Default: incident"
+            required: false
+            mapping:
+              type: header
+              name: object
+          - name: sys_id
+            type: string
+            description: "ServiceNow record sys_id to retrieve - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: sys_id
+
+
+    - servicenow-update-record:
+        namespace: public
+        route:
+          id: "servicenow-update-record"
+        description: >
+          Update an existing ServiceNow record by its sys_id.
+          All data fields are OPTIONAL - only include fields the user wants to update.
+          For custom fields not in the standard list, pass them in customFields as a JSON string.
+        properties:
+          - name: username
+            type: string
+            description: "ServiceNow username - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: username
+          - name: password
+            type: string
+            description: "ServiceNow password - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: serviceNowUrl
+            type: string
+            description: "ServiceNow instance URL e.g. https://yourinstance.service-now.com - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: serviceNowUrl
+          - name: object
+            type: string
+            description: "ServiceNow table name e.g. incident, change_request, problem. Default: incident"
+            required: true
+            mapping:
+              type: header
+              name: object
+          - name: sys_id
+            type: string
+            description: "ServiceNow record sys_id to update - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: sys_id
+          - name: short_description
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: short_description
+          - name: description
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: description
+          - name: category
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: category
+          - name: urgency
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: urgency
+          - name: impact
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: impact
+          - name: priority
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: priority
+          - name: state
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: state
+          - name: assignment_group
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: assignment_group
+          - name: caller_id
+            type: string
+            description: "OPTIONAL - only include if updating this field"
+            required: false
+            mapping:
+              type: header
+              name: caller_id
+          - name: customFields
+            type: string
+            description: >
+              OPTIONAL - A JSON string for any custom ServiceNow fields not listed above.
+              Only include fields the user explicitly wants to update.
+            required: false
+            mapping:
+              type: header
+              name: customFields
+
+
+    - servicenow-delete-record:
+        namespace: public
+        route:
+          id: "servicenow-delete-record"
+        description: >
+          Delete a ServiceNow record by its sys_id.
+          object defaults to 'incident' if not provided.
+        properties:
+          - name: username
+            type: string
+            description: "ServiceNow username - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: username
+          - name: password
+            type: string
+            description: "ServiceNow password - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: serviceNowUrl
+            type: string
+            description: "ServiceNow instance URL e.g. https://yourinstance.service-now.com - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: serviceNowUrl
+          - name: object
+            type: string
+            description: "ServiceNow table name e.g. incident, change_request, problem. Default: incident-REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: object
+          - name: sys_id
+            type: string
+            description: "ServiceNow record sys_id to delete - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: sys_id
+    - servicenow-query-record:
+        namespace: public
+        route:
+          id: "servicenow-query-record"
+        description: >
+          Search and retrieve ServiceNow records by one or more filter fields.
+
+          Use this tool when:
+          1. User wants to search for an incident by customer name, description, status, or any field.
+          2. User wants to UPDATE or DELETE a record but has not provided a sys_id —
+             call this first to find the record and its sys_id, then call the appropriate tool.
+          3. User wants to list all open or in-progress incidents.
+
+          Two modes:
+            Filtered search — provide one or more filter fields below.
+                              short_description uses CONTAINS (partial match).
+                              state, priority, urgency, number use exact match.
+            Fetch all       — provide only 'object' with no filter fields.
+                              Returns up to 50 records by default (max 200).
+
+          State values:    1=New, 2=In Progress, 3=On Hold, 6=Resolved, 7=Closed
+          Priority values: 1=Critical, 2=High, 3=Moderate, 4=Low
+          Urgency values:  1=High, 2=Medium, 3=Low
+
+          Example use cases:
+            - "Find all open incidents for ABC Corp"
+              → short_description=ABC Corp, state=1
+            - "Show me all high priority incidents"
+              → priority=1
+            - "Find the incident with number INC0012456"
+              → number=INC0012456
+            - "List all incidents assigned to the L2 Support group"
+              → assignment_group=L2 Support
+        properties:
+          - name: username
+            type: string
+            description: "ServiceNow username - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: username
+          - name: password
+            type: string
+            description: "ServiceNow password - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: password
+          - name: serviceNowUrl
+            type: string
+            description: "ServiceNow instance URL e.g. https://yourinstance.service-now.com - REQUIRED"
+            required: true
+            mapping:
+              type: header
+              name: serviceNowUrl
+          - name: object
+            type: string
+            description: "ServiceNow table name e.g. incident, change_request, problem. Default: incident. REQUIRED."
+            required: true
+            mapping:
+              type: header
+              name: object
+
+          - name: short_description
+            type: string
+            description: >
+              Search by short description using CONTAINS (partial match).
+              Example: 'ABC Corp' will match 'ABC Corp unable to login'.
+              Use this to find incidents by customer name or issue description.
+            required: false
+            mapping:
+              type: header
+              name: short_description
+
+          - name: number
+            type: string
+            description: "Exact incident/record number e.g. INC0012456. Use for direct lookup."
+            required: false
+            mapping:
+              type: header
+              name: number
+
+          - name: caller_id
+            type: string
+            description: "Filter by caller username or sys_id."
+            required: false
+            mapping:
+              type: header
+              name: caller_id
+
+          - name: state
+            type: string
+            description: "Filter by state. 1=New, 2=In Progress, 3=On Hold, 6=Resolved, 7=Closed."
+            required: false
+            mapping:
+              type: header
+              name: state
+
+          - name: urgency
+            type: string
+            description: "Filter by urgency. 1=High, 2=Medium, 3=Low."
+            required: false
+            mapping:
+              type: header
+              name: urgency
+
+          - name: impact
+            type: string
+            description: "Filter by impact. 1=High, 2=Medium, 3=Low."
+            required: false
+            mapping:
+              type: header
+              name: impact
+
+          - name: priority
+            type: string
+            description: "Filter by priority. 1=Critical, 2=High, 3=Moderate, 4=Low."
+            required: false
+            mapping:
+              type: header
+              name: priority
+
+          - name: category
+            type: string
+            description: "Filter by category e.g. software, hardware, network."
+            required: false
+            mapping:
+              type: header
+              name: category
+
+          - name: assignment_group
+            type: string
+            description: "Filter by assignment group name e.g. L2 Support."
+            required: false
+            mapping:
+              type: header
+              name: assignment_group
+
+          - name: opened_by
+            type: string
+            description: "Filter by the user who opened the record (username or sys_id)."
+            required: false
+            mapping:
+              type: header
+              name: opened_by
+
+          - name: subcategory
+            type: string
+            description: "Filter by subcategory."
+            required: false
+            mapping:
+              type: header
+              name: subcategory
+
+          - name: contact_type
+            type: string
+            description: "Filter by contact type e.g. phone, email, self-service."
+            required: false
+            mapping:
+              type: header
+              name: contact_type
+
+          - name: limit
+            type: string
+            description: "Maximum number of records to return. Default: 50, max: 200."
+            required: false
+            mapping:
+              type: header
+              name: limit   
