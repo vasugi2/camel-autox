@@ -482,8 +482,7 @@ public class GoogleSheetsRouteBuilder extends RouteBuilder {
     }
 
     private Exchange sendSync(Exchange originalExchange, String uri, ExchangeConfigurer configurer) {
-        ProducerTemplate producer = getContext().createProducerTemplate();
-        try {
+        try (ProducerTemplate producer = getContext().createProducerTemplate()) {
             Exchange copy = originalExchange.copy();
             copy.getIn().removeHeaders("*");
             configurer.configure(copy);
@@ -493,8 +492,8 @@ public class GoogleSheetsRouteBuilder extends RouteBuilder {
                 throw new RuntimeException("Google Sheets call failed: "
                         + result.getException().getMessage(), result.getException());
             return result;
-        } finally {
-            try { producer.stop(); } catch (Exception ignore) {}
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to close Google Sheets producer template", e);
         }
     }
 

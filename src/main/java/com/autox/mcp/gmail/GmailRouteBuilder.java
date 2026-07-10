@@ -7,6 +7,7 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.apache.camel.Exchange;
+import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.dataformat.JsonLibrary;
 import org.apache.camel.model.rest.RestBindingMode;
@@ -735,11 +736,14 @@ public class GmailRouteBuilder extends RouteBuilder {
                         + "&refreshToken="    + refreshToken
                         + "&applicationName=" + (applicationName != null ? applicationName : "");
 
-                Exchange res = exchange.getContext().createProducerTemplate().request(uri, ex -> {
-                    ex.getIn().setHeader("CamelGoogleMail.userId", "me");
-                    ex.getIn().setHeader("CamelGoogleMail.id",     meta.get("id"));
-                    ex.getIn().setHeader("CamelGoogleMail.format", "full");
-                });
+                Exchange res;
+                try (ProducerTemplate producer = exchange.getContext().createProducerTemplate()) {
+                    res = producer.request(uri, ex -> {
+                        ex.getIn().setHeader("CamelGoogleMail.userId", "me");
+                        ex.getIn().setHeader("CamelGoogleMail.id",     meta.get("id"));
+                        ex.getIn().setHeader("CamelGoogleMail.format", "full");
+                    });
+                }
 
                 Object body = res.getMessage().getBody();
                 Message full = null;

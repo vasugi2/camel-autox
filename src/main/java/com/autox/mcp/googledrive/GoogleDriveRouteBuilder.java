@@ -1078,8 +1078,10 @@ public class GoogleDriveRouteBuilder extends RouteBuilder {
             sub.getIn().setHeader("CamelGoogleDrive.pageSize",  1);
             sub.getIn().setHeader("CamelGoogleDrive.fields",   "files(id,name)");
 
-            ProducerTemplate pt = exchange.getContext().createProducerTemplate();
-            Exchange result = pt.send(uri, sub);
+            Exchange result;
+            try (ProducerTemplate pt = exchange.getContext().createProducerTemplate()) {
+                result = pt.send(uri, sub);
+            }
 
             if (result.getException() != null) {
                 throw new RuntimeException("Name resolution failed for '" + name + "': "

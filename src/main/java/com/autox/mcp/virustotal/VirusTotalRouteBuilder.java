@@ -21,9 +21,10 @@ public class VirusTotalRouteBuilder extends RouteBuilder {
     private static final String VT_BASE_URL = "https://www.virustotal.com/api/v3";
     private static final String VT_ENDPOINT_OPTIONS =
             "?throwExceptionOnFailure=false&bridgeEndpoint=true&connectTimeout=10000&responseTimeout=30000";
+    private static final int MAX_DOMAIN_LENGTH = 253;
+    private static final int MAX_DOMAIN_LABEL_LENGTH = 63;
     private static final Pattern HASH_PATTERN = Pattern.compile("(?i)^[a-f0-9]{32}$|^[a-f0-9]{40}$|^[a-f0-9]{64}$");
-    private static final Pattern DOMAIN_PATTERN = Pattern.compile(
-            "^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*\\.?$");
+    private static final Pattern DOMAIN_LABEL_PATTERN = Pattern.compile("^[A-Za-z0-9-]+$");
     private static final Pattern IPV4_PATTERN = Pattern.compile(
             "^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}$");
     private static final Pattern IPV6_PATTERN = Pattern.compile("^[0-9A-Fa-f:.]+$");
@@ -392,9 +393,24 @@ public class VirusTotalRouteBuilder extends RouteBuilder {
     }
 
     private void validateDomain(String domain) {
-        if (!DOMAIN_PATTERN.matcher(domain).matches() || domain.contains("..")) {
+        String normalized = domain.endsWith(".") ? domain.substring(0, domain.length() - 1) : domain;
+        if (normalized.isEmpty() || normalized.length() > MAX_DOMAIN_LENGTH || normalized.contains("..")) {
             throw new IllegalArgumentException("Field 'domain' is not a valid domain name");
         }
+
+        for (String label : normalized.split("\\.", -1)) {
+            if (!isValidDomainLabel(label)) {
+                throw new IllegalArgumentException("Field 'domain' is not a valid domain name");
+            }
+        }
+    }
+
+    private boolean isValidDomainLabel(String label) {
+        return !label.isEmpty()
+                && label.length() <= MAX_DOMAIN_LABEL_LENGTH
+                && label.charAt(0) != '-'
+                && label.charAt(label.length() - 1) != '-'
+                && DOMAIN_LABEL_PATTERN.matcher(label).matches();
     }
 
     private void validateIp(String ip) {

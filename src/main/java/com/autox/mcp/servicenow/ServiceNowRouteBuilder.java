@@ -57,6 +57,19 @@ public class ServiceNowRouteBuilder extends RouteBuilder {
                 .produces("application/json")
                 .to("direct:handleServiceNowJson");
 
+        rest("/servicenow")
+                .post("/test")
+                .consumes("application/json")
+                .produces("application/json")
+                .to("direct:testServiceNowConnection");
+
+        from("direct:testServiceNowConnection")
+                .routeId("servicenow-connection-test")
+                .unmarshal().json(org.apache.camel.model.dataformat.JsonLibrary.Jackson)
+                .process(this::prepareServiceNowConnectionTest)
+                .toD("${header.serviceNowEndpoint}?bridgeEndpoint=true&throwExceptionOnFailure=false&httpMethod=GET")
+                .process(this::handleServiceNowConnectionTestResponse);
+
         from("direct:handleServiceNowJson")
                 .routeId("servicenow-json-route")
                 .log("Incoming ServiceNow JSON request: ${body}")
@@ -351,5 +364,77 @@ public class ServiceNowRouteBuilder extends RouteBuilder {
                             responseBody));
                 })
                 .end();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void prepareServiceNowConnectionTest(Exchange exchange) {
+        Map<String, Object> body = exchange.getIn().getBody(Map.class);
+
+        if (body == null || body.isEmpty()) {
+            throw new IllegalArgumentException("Request body cannot be empty or failed to parse");
+        }
+
+        String username = pullRequiredString(body, "username");
+        String password = pullRequiredString(body, "password");
+        String serviceNowUrl = normalizeServiceNowUrl(pullRequiredString(body, "serviceNowUrl"));
+
+        String auth = username + ":" + password;
+        String encodedAuth = Base64.getEncoder()
+                .encodeToString(auth.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        exchange.getIn().setHeader("Authorization", "Basic " + encodedAuth);
+        exchange.getIn().setHeader("Content-Type", "application/json");
+        exchange.getIn().setHeader(Exchange.ACCEPT_CONTENT_TYPE, "application/json");
+        exchange.getIn().setHeader("serviceNowEndpoint", serviceNowUrl + "/api/now/table/incident");
+        exchange.getIn().setHeader(
+                Exchange.HTTP_QUERY,
+                "sysparm_limit=1&sysparm_fields=sys_id&sysparm_display_value=false"
+        );
+        exchange.getIn().setBody("");
+    }
+
+    private void handleServiceNowConnectionTestResponse(Exchange exchange) throws Exception {
+        Integer status = exchange.getIn().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
+        if (status != null && status >= 200 && status < 300) {
+            exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
+            exchange.getIn().setHeader(Exchange.CONTENT_TYPE, "application/json");
+            exchange.getIn().setBody(objectMapper.writeValueAsString(Map.of(
+                    "status", "success",
+                    "message", "ServiceNow connection test passed"
+            )));
+            return;
+        }
+
+        int responseCode = status != null ? status : 502;
+        exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, responseCode);
+        exchange.getIn().setHeader(Exchange.CONTENT_TYPE, "application/json");
+        exchange.getIn().setBody(objectMapper.writeValueAsString(Map.of(
+                "status", "error",
+                "code", responseCode,
+                "message", "ServiceNow connection test failed. Check username, password, serviceNowUrl, and instance availability."
+        )));
+    }
+
+    private String pullRequiredString(Map<String, Object> body, String fieldName) {
+        Object value = body.get(fieldName);
+        if (value == null || value.toString().trim().isEmpty()) {
+            throw new IllegalArgumentException("Missing required ServiceNow field: " + fieldName);
+        }
+        return value.toString().trim();
+    }
+
+    private String normalizeServiceNowUrl(String serviceNowUrl) {
+        String normalized = serviceNowUrl.trim();
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+
+        java.net.URI uri = java.net.URI.create(normalized);
+        String scheme = uri.getScheme();
+        if (scheme == null || uri.getHost() == null
+                || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            throw new IllegalArgumentException("serviceNowUrl must be an absolute http or https URL");
+        }
+        return normalized;
     }
 }
